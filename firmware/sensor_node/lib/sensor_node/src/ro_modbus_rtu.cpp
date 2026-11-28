@@ -1,5 +1,7 @@
 #include "ro_modbus_rtu.hpp"
 
+#include <cstring>
+
 namespace ro::node {
 
 namespace {
@@ -43,7 +45,9 @@ void RtuServer::poll() {
     // Close a finished frame before taking in new bytes: a late poll can find
     // the next frame already waiting. Unsigned subtraction survives clock wrap.
     if (size_ > 0 && now - last_byte_us_ >= frame_gap_us_) {
-        if (!overflow_) {
+        const bool echo = size_ == echo_size_ && std::memcmp(frame_, reply_, size_) == 0;
+        echo_size_ = 0;  // one frame only; handle_frame() may set it again
+        if (!overflow_ && !echo) {
             handle_frame();
         }
         size_ = 0;
@@ -134,6 +138,7 @@ void RtuServer::send(std::size_t size) {
     reply_[size] = static_cast<std::uint8_t>(crc & 0xFF);  // CRC goes low byte first
     reply_[size + 1] = static_cast<std::uint8_t>(crc >> 8);
     transport_.write(reply_, size + 2);
+    echo_size_ = size + 2;
 }
 
 }  // namespace ro::node

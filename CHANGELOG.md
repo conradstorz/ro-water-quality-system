@@ -110,3 +110,11 @@
 - Client: `SensorNodeClient.rtu_over_tcp`. Tests build the node and check it at the wire (`test_node_wire.py`); they need `pio` and `g++` on PATH.
 - ADR-0007 amended: in-repo server, pytest wire seam as the native test framework, `native@1.2.1` pinned; ESP32 platform pin left TBD.
 - Holding 202 `device_id` now equals the node's unit ID, in the firmware and the simulator (owner decision). No address, type or access change; no protocol version change.
+
+## Sensor node builds for the ESP32-S3 — 2026-11-27
+- New `esp32s3` env (issue #17): pioarduino `platform-espressif32` 55.03.313 pinned by URL (Arduino-ESP32 3.3.13); `native` is still the default and keeps its platform, but now also gets the strict flags in `lib/sensor_node/library.json` and uses the separate PlatformIO directory below.
+- Arduino adapters in `firmware/sensor_node/src/esp32/`: UART1 (19200 8E1, optional driver-enable, off by default), `micros()` clock, node-ID jumpers. 2006 us frame gap. No actuator, protocol or register change.
+- The Modbus RTU server discards the next received frame if it is exactly the reply it just sent, so an echoing transceiver does not draw a spurious exception. Tested on the PC (`test_node_wire.py`).
+- Not yet run on hardware; transceiver direction control and echo behavior are TBD.
+- Both sensor-node envs now use their own PlatformIO directory, `~/.platformio-pioarduino` (downloads again on first build), so the new platform does not replace the bring-up probe's packages.
+- ADR-0007 amended with the platform pin; sensor-node README has build and flash steps.

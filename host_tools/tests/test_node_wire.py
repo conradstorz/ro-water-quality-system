@@ -1,9 +1,11 @@
 """The host-built sensor node, observed only at the Modbus RTU wire boundary."""
 
+import contextlib
 import re
 import socket
 import struct
 import time
+from collections.abc import Iterator
 
 import pytest
 from conftest import SENSOR_NODE_DIR
@@ -28,15 +30,21 @@ def test_client_reads_input_block_and_metadata(run_node):
         }
 
 
+def _recv_reply(sock: socket.socket) -> bytes:
+    """Read one whole RTU reply frame, CRC included."""
+    reply = b""
+    while len(reply) < 3 or len(reply) < (5 if reply[1] & 0x80 else 5 + reply[2]):
+        chunk = sock.recv(256)
+        assert chunk, "connection closed mid-reply"
+        reply += chunk
+    return reply
+
+
 def _transact(port: int, unit_id: int, pdu: bytes) -> bytes:
     """Send one raw RTU request and return the reply PDU, bypassing the client."""
     with socket.create_connection((HOST, port), timeout=2) as sock:
         sock.sendall(build_rtu(unit_id, pdu))
-        reply = sock.recv(3)
-        while len(reply) < 3 or len(reply) < (5 if reply[1] & 0x80 else 5 + reply[2]):
-            chunk = sock.recv(256)
-            assert chunk, "connection closed mid-reply"
-            reply += chunk
+        reply = _recv_reply(sock)
     unit, answer = parse_rtu(reply)
     assert unit == unit_id
     return answer
@@ -80,6 +88,70 @@ def test_late_poll_does_not_merge_two_frames(run_node):
             replies += chunk
     assert parse_rtu(replies[:7]) == (1, b"\x04\x02\x00\x01")
     assert parse_rtu(replies[7:]) == (1, b"\x04\x02\x00\x03")
+
+
+# One register read, and a request answered with an exception.
+_REGISTER_READ = build_rtu(1, struct.pack(">BHH", 4, 100, 1))
+_BAD_ADDRESS_READ = build_rtu(1, struct.pack(">BHH", 4, 99, 1))
+_NEXT_READ = build_rtu(1, struct.pack(">BHH", 4, 101, 1))
+
+
+@contextlib.contextmanager
+def _link(port: int) -> Iterator[socket.socket]:
+    """One connection, so that one server instance sees every frame."""
+    with socket.create_connection((HOST, port), timeout=2) as sock:
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        yield sock
+
+
+def _ask(sock: socket.socket, frame: bytes) -> bytes:
+    """Send one frame and return the reply frame."""
+    sock.sendall(frame)
+    reply = _recv_reply(sock)
+    time.sleep(0.1)  # a frame gap before whatever is sent next
+    return reply
+
+
+def _send_unanswered(sock: socket.socket, frame: bytes) -> None:
+    sock.sendall(frame)
+    sock.settimeout(0.3)
+    with pytest.raises(TimeoutError):
+        pytest.fail(f"{frame!r} was answered with {sock.recv(256)!r}")
+    sock.settimeout(2)
+
+
+@pytest.mark.parametrize(
+    "request_frame",
+    [_REGISTER_READ, _BAD_ADDRESS_READ],
+    ids=["register_reply", "exception_reply"],
+)
+def test_echo_of_the_reply_is_discarded(run_node, request_frame):
+    """A transceiver may hand the node its own transmission back."""
+    with run_node("--id-jumpers", "1") as port, _link(port) as sock:
+        reply = _ask(sock, request_frame)
+        _send_unanswered(sock, reply)
+        assert parse_rtu(_ask(sock, _NEXT_READ)) == (1, b"\x04\x02\x00\x03")
+
+
+def test_only_the_first_copy_of_a_reply_counts_as_echo(run_node):
+    with run_node("--id-jumpers", "1") as port, _link(port) as sock:
+        reply = _ask(sock, _REGISTER_READ)
+        _send_unanswered(sock, reply)
+        assert parse_rtu(_ask(sock, reply)) == (1, b"\x84\x03")
+
+
+def test_reply_is_forgotten_after_any_other_frame(run_node):
+    with run_node("--id-jumpers", "1") as port, _link(port) as sock:
+        reply = _ask(sock, _REGISTER_READ)
+        _send_unanswered(sock, build_rtu(2, struct.pack(">BHH", 4, 100, 1)))
+        assert parse_rtu(_ask(sock, reply)) == (1, b"\x84\x03")
+
+
+def test_requests_are_answered_when_nothing_is_echoed(run_node):
+    with run_node("--id-jumpers", "1") as port, _link(port) as sock:
+        first = _ask(sock, _REGISTER_READ)
+        assert _ask(sock, _REGISTER_READ) == first
+        assert parse_rtu(_ask(sock, _NEXT_READ)) == (1, b"\x04\x02\x00\x03")
 
 
 @pytest.mark.parametrize("unit_id", [5, 15])
