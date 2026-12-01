@@ -18,4 +18,6 @@
 
 **Resolved in ADR-0012 (2026-11-23):** transceiver part (TI THVD1450, failsafe receivers); termination plan (controller jumper cap on, far-end node J_TERM on, all others off); conditional bias values at the controller (390 ohm from 3.3 V or 680 ohm from 5 V, fitted only if the Stage D idle-bus check needs them); per-node current budget (286.0 mA from 24 V, replacing the 200 mA assumption; 305.6 mA after the 2026-11-25 board rework) and node fuse (Bourns MF-R065). Pressure transducer and ADC input protection: ADR-0010.
 
+**Amended by ADR-0013 (2026-11-30):** the trunk is no longer fed by one supply at the controller. A 24 V supply may be plugged into a barrel jack on any node (or at the controller), several at once through OR-ing diodes; the controller may run from the trunk.
+
 **TBD (do not guess):** maximum trunk length, voltage drop and measured per-node current (Stage D); whether the controller needs the bias (Stage D); whether to use the isolated footprint (verify the ground scheme in Stage D); supply choice for valves and contactor coil.

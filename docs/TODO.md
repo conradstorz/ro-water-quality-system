@@ -54,6 +54,7 @@ Added 2026-11-23. Replace every hardware TBD with a specific part, value or meas
 - [ ] **Main controller:** confirm the Waveshare ESP32-S3-ETH-8DI-8RO (Amazon B0FBKH9YPM) and its manual. Then size fuse F1 (`hardware/main-controller/HARDWARE_SPEC.md`, `WIRING.md`).
 - [ ] **Sensor-node ESP32-S3 board**, if one is already owned (`hardware/sensor-node/HARDWARE_SPEC.md`).
 - [ ] **Flow meters (permeate, concentrate):** pulse output type and voltage, K-factor, and whether temperature is built in and how it is read (Modbus spec temperature rows).
+  - 2026-11-30: owner's meter is a CF-B7 (`hardware/plumbing/FLOW_METER_CF-B7.md`): G1/2 BSPP ends (**not NPT**), F = 11 × Q (660 pulses/L nominal), 5-15 V, supplied at 12 V from a separate carrier buck (U8 part TBD, ADR-0012), built-in NTC. Still open: output type, NTC values, wire colours, whether both positions use it, calibration.
 - [ ] **Conductivity probes and modules (feed, permeate):** range (the permeate low range must be verified), output signal, supply.
 - [ ] **Tank load cells and HX711 boards:** capacity, excitation, mounting.
 - [ ] **Flush valve and permeate diversion valve:** model, voltage, coil current and inrush, duty cycle, fail state. The USS-MSV00072 is provisional. Then size F2 and settle the 12 V rail (ADR-0006, `WIRING.md`).

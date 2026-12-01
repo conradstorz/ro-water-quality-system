@@ -36,7 +36,7 @@ Decided in ADR-0012, section 3.
 Shell and shield wire bonded to chassis at the controller end only. At nodes the shield is carried through IN to OUT but not bonded to the node ground.
 
 ## Power
-- One 24 V supply feeds the controller (accepts 7-36 V) and all nodes through the trunk. Fuse per node.
+- Trunk power injection (ADR-0013): a 24 V supply may be plugged into the barrel jack on any node, and into more than one at once. Each jack has a chain fuse, reverse-polarity protection and an OR-ing diode onto trunk pins 1, 2. The controller may have its own supply (it then injects the same way) or run from the trunk (accepts 7-36 V). Fuse per node (F1) as before. Label each jack "24 V ONLY".
 - Per-node budget: 305.6 mA from 24 V, with every front end populated and owner parts carried as stated allowances (ADR-0012, section 2.2). This is a computed budget, not a measurement; confirm it in Stage D.
 - Node fuse: Bourns MF-R065 resettable PTC, 0.47 A hold at 50 °C (ADR-0012). Input: MBRS3100 reverse-polarity Schottky, SMBJ33A TVS, LMR36015 buck to 5.31 V nominal; 3.3 V comes from the 1117 LDO on the node's ESP32-S3 board, fed directly through its 5Vin pin.
 - Maximum trunk length and voltage drop are TBD. Measure in Stage D; do not rely on any figure before then.

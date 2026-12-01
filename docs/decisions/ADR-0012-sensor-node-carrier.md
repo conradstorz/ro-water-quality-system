@@ -1,9 +1,9 @@
 # ADR-0012: Sensor-node carrier board
 
-**Status:** Proposed (2026-11-23; reworked 2026-11-25 for the owner's ESP32-S3 board). Pending owner review and Stage D bench verification.
+**Status:** Proposed (2026-11-23; reworked 2026-11-25 for the owner's ESP32-S3 board; trunk power injection added 2026-11-30 by ADR-0013). Pending owner review and Stage D bench verification.
 
 **Decision:** Every sensor node is one carrier board that holds a **generic ESP32-S3 N16R8 board, DevKitC-1 pin-compatible (silkscreen ESP32-S3 2025-V1.4)** on headers. The owner supplied this board on 2026-11-25 and now uses it instead of the Espressif ESP32-S3-DevKitC-1-N16R8 chosen on 2026-11-24 (which itself replaced the end-of-life DevKitC-1-N8). The board is a clone from an unknown seller. Its module shield reads "ESP32-S3-N16R8" (16 MB flash, 8 MB octal PSRAM; GPIO35-37 are taken by the PSRAM and never assigned). The carrier provides:
-- the 24 V trunk input stage and a 5 V buck converter;
+- a 24 V barrel-jack injection stage that feeds the trunk (ADR-0013), the 24 V trunk input stage, a 5 V buck converter, and a separate 12 V buck converter for the flow meters (owner decision 2026-11-30);
 - RS485;
 - the pulse, 1-Wire, ADS1115, HX711, pressure, node-ID jumper, button and LCD front ends.
 
@@ -128,10 +128,13 @@ That leaves 20 usable pins: GPIO1, 2, 4-18, 21, 38 and 47. The map uses 18 of th
 ## 2. Trunk input stage and power
 
 ```
+Barrel jack J_DC (+) -- F_INJ F 1 A glass fuse -- D_INJ MBRS3100T3G (reverse block and OR-ing) -- RJ45 IN/OUT +24V (pins 1,2)   [ADR-0013]
+Barrel jack J_DC (-) -- RJ45 IN/OUT GND (pins 7,8)
 RJ45 IN/OUT +24V (pins 1,2) -- F1 Bourns MF-R065 PTC -- D1 onsemi MBRS3100T3G (anode->cathode) --+-- 24V_PROT
                                                                                                   |
                                                                        TVS1 Bourns SMBJ33A to GND
 24V_PROT -> pressure loop LM317 (ADR-0010), flow-meter supply jumper (section 4)
+24V_PROT -> U8 12 V buck (part not yet selected: see Open owner facts) -> 12V_CARRIER -> flow-meter supply jumper (section 4)
 24V_PROT -> U1 TI LMR36015ARNXR buck, 400 kHz, 5.31 V nominal (5.22-5.40 V):
             RFBT 100 kΩ 0.1 % / RFBB 23.2 kΩ 0.1 %, L 15 µH, COUT 3 × 22 µF, CIN 4.7 µF + 2 × 220 nF, CFF 20 pF
             (LMR36015 Table 10-1, 400 kHz / 5 V row, except RFBB from Equation 3)
@@ -264,7 +267,7 @@ GPIO21 -> DE and /RE tied, 10 kΩ pull-down             TVS2 Littelfuse SM712-02
 ## 4. Pulse inputs (permeate, concentrate)
 One universal front end per channel: open-collector or open-drain outputs, or 5-24 V push-pull outputs. It is not isolated; the meter is powered from the node.
 ```
-F+  <- jumper JP_SUPPLY: 5V_CARRIER or 24V_PROT, through Bourns MF-R010 PTC
+F+  <- jumper JP_SUPPLY: 5V_CARRIER, 12V_CARRIER or 24V_PROT, through Bourns MF-R010 PTC
 SIG -- TVS3 Bourns SMAJ33A to GND
 SIG -- [JP_OC fitted for open collector/drain] 4.7 kΩ to 5V_CARRIER
 SIG -- R1 10 kΩ 0.25 W -- node N -- R2 22 kΩ to GND
@@ -284,7 +287,8 @@ Thresholds come from the SN74LVC2G17 datasheet (SCES381O, Electrical Characteris
 - **24 V on SIG with JP_OC fitted (miswire):** (24 − 5.22) / 4.7 kΩ = 4.0 mA back into the 5 V rail, which its load absorbs.
 - **Filtering:** RC 6.9 kΩ × 1 nF = 6.9 µs. The PCNT glitch filter (S3 TRM chapter 38) is set in firmware.
 - **Meter supply:** the F+ PTC is a Bourns MF-R010: 0.10 A hold at 23 °C, 0.07 A at 50 °C, 60 V.
-- **Open owner fact:** the flow-meter output type, voltage and supply voltage set JP_OC and JP_SUPPLY. The circuit covers all the listed cases; it does not cover a 3.3 V-only push-pull output, whose high level is below 3.23 V.
+- **12 V meter supply (owner decision 2026-11-30):** the CF-B7 meters (`hardware/plumbing/FLOW_METER_CF-B7.md`, 5-15 V) run from 12V_CARRIER, a separate buck U8, not from the 5 V buck. A 12 V push-pull output is inside the 5-24 V range above: N is clamped at 3.70 V and the clamp current is (12 − 3.70) / 10 k − 3.70 / 22 k = 0.66 mA. The existing 24 V budget row of 2 × 25 mA stays conservative, because a 12 V buck draws less than its output current from 24 V.
+- **Open owner fact:** the flow-meter output type and current set JP_OC and replace the 2 × 25 mA allowance; the supply is 12 V. The circuit covers all the listed cases; it does not cover a 3.3 V-only push-pull output, whose high level is below 3.23 V.
 
 ## 5. 1-Wire front end (ADR-0009)
 **Decision:** use a **DS2482S-100+ I²C 1-Wire master**, not a bare GPIO.
@@ -370,7 +374,11 @@ Thresholds come from the SN74LVC2G17 datasheet (SCES381O, Electrical Characteris
 | TVS3, TVS4 | Bourns SMAJ33A | VRWM 33 V | pulse SIG surge |
 | R | 10 kΩ 0.25 W, 22 kΩ, 4.7 kΩ + JP_OC, 1 nF | | pulse dividers and pull-ups |
 | F2, F3 | Bourns MF-R010 | 0.10 A hold, 60 V | flow-meter supply |
-| JP_SUPPLY ×2 | 3-pin jumper | 5 V / 24 V | flow-meter supply select |
+| D_INJ | onsemi MBRS3100T3G | 100 V 3 A Schottky | jack reverse block and OR-ing (ADR-0013) |
+| F_INJ | owner's generic axial glass fuse, 3.6 × 10 mm, F/1A 250 V, soldered | 1 A, ≥ 32 V DC | jack chain fuse (ADR-0013); D_INJ copper > 600 mm² (RθJA ≤ 79 °C/W) |
+| J_DC | not yet selected (ADR-0013, Open owner facts) | 24 V, whole-chain current | trunk power injection |
+| JP_SUPPLY ×2 | 4-position jumper | 5 V / 12 V / 24 V | flow-meter supply select (12 V for the CF-B7) |
+| U8 | not yet selected (Open owner facts) | 24 V to 12 V, ≥ 100 mA | flow-meter supply, separate from U1 (owner decision 2026-11-30) |
 | U4 | Maxim/ADI DS2482S-100+ | 0x18 | 1-Wire master |
 | R | 33 Ω | | 1-Wire series |
 | F4 | Bourns MF-R010 | 0.10 A hold, 60 V | 1-Wire +5V polyfuse |
@@ -392,6 +400,7 @@ Thresholds come from the SN74LVC2G17 datasheet (SCES381O, Electrical Characteris
 - **Enclosure class:** a DIN-rail electronics housing for a utility room, with cable glands and condensation mitigation. The board's two USB-C ports (COM and USB) must be reachable for service. **The enclosure model and all mechanical dimensions are TBD**; no dimension is cited here.
 - **Connectors:**
   - Two shielded red RJ45 jacks, IN and OUT, wired in parallel (ADR-0008).
+  - 24 V barrel jack J_DC, labelled "24 V ONLY" (ADR-0013); jack size TBD.
   - Pluggable terminal blocks:
     - pressure (P+, P−);
     - 2 × pulse (F+, SIG, GND);
@@ -421,7 +430,9 @@ Thresholds come from the SN74LVC2G17 datasheet (SCES381O, Electrical Characteris
 
 ## Open owner facts and bench checks
 - **Owner facts:**
-  - flow-meter output type, voltage, supply voltage and current (sets JP_OC and JP_SUPPLY, and replaces the 2 × 25 mA allowance); a meter on JP_SUPPLY = 5 V must accept 5.40 V;
+  - flow-meter output type, voltage and current (sets JP_OC and replaces the 2 × 25 mA allowance); the supply is 12 V from U8 (CF-B7, 2026-11-30);
+  - **Trunk power injection (ADR-0013): barrel jack, exact F_INJ part and jack TVS TBD** (F_INJ is the owner's 3.6 × 10 mm F/1A 250 V axial fuse: no DC rating or curve, bench-check it; continuous limit 0.75 A) (D_INJ is the MBRS3100T3G), with the maximum chain current they must carry;
+  - **U8 12 V buck: part, setpoint tolerance, components and citations TBD** (owner decision 2026-11-30 to use a separate buck; it must stay within the CF-B7 5-15 V range);
   - EC module output range, supply current, and a supply rating that accepts 5.40 V (keep the 0.5 divider only if the output is ≤ 5.5 V);
   - thermistor nominal resistance (sets Rref);
   - load-cell bridge resistance;

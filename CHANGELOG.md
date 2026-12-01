@@ -118,3 +118,15 @@
 - Not yet run on hardware; transceiver direction control and echo behavior are TBD.
 - Both sensor-node envs now use their own PlatformIO directory, `~/.platformio-pioarduino` (downloads again on first build), so the new platform does not replace the bring-up probe's packages.
 - ADR-0007 amended with the platform pin; sensor-node README has build and flash steps.
+
+## Flow meter identified — 2026-11-30
+- Recorded the owner's CF-B7 flow meter in `hardware/plumbing/FLOW_METER_CF-B7.md`: **G1/2 BSPP (parallel) threads on both ends, not American NPT**, so adapters are required; F = 11 x Q (660 pulses/L nominal); 5-15 V supply, so the carrier pulse-supply jumper must be on 5 V; built-in NTC. Specs from retailer listings; output type, NTC values and calibration still TBD. P&ID, sensor-node hardware spec and TODO updated.
+- Flow-meter supply agreed at 12 V (owner decision): ADR-0012 adds a separate 12 V buck U8 (part TBD) beside the 5 V buck and a 5/12/24 V JP_SUPPLY; the CF-B7 runs on 12 V, never 24 V.
+
+## Trunk power injection at any node — 2026-11-30
+- Added ADR-0013 (proposed, owner decision): every carrier gets a 24 V barrel jack where the trunk rail begins. A supply may be plugged into any node, several at once; each jack has a chain fuse, reverse-polarity block and OR-ing diode. The controller may have its own supply or run from the trunk. Parts, chain-current limit and controller-end interface TBD. ADR-0008, ADR-0012, interconnect, power and controller wiring docs amended.
+- ADR-0013: the jack diode D_INJ is an onsemi MBRS3100T3G Schottky (reverse block and OR-ing in one part); ideal-diode controller rejected for now. About 1 A chain current is thermally comfortable; jack TVS and F_INJ still open.
+- ADR-0013: jack chain fuse F_INJ is a 5 x 20 mm fast-acting 1.25 A glass fuse (owner decision, cost); chain load at most 0.94 A; D_INJ needs RthJA at most 63 C/W to survive 2.5 A for 2 min.
+- ADR-0013: F_INJ lowered to 0.75 A fast-acting (owner decision: conservative until a measurement shows the need). D_INJ needs no extra copper at this rating. The computed two-node budget (611 mA) exceeds its 0.56 A continuous limit, so measure the chain in Stage D and raise to 1.25 A if needed.
+- ADR-0013: F_INJ is now 1 A fast-acting (the owner already holds these). Continuous limit 0.75 A covers two nodes (611 mA). D_INJ needs RthJA at most 79 C/W (a little more than 600 mm2 copper). Fuse body size and DC rating to confirm.
+- ADR-0013: F_INJ is the owner's generic 3.6 x 10 mm axial F/1A 250 V glass fuse, soldered in. No DC rating or time-current curve, so it is bench-checked in Stage D and D_INJ stays sized for the worst case.

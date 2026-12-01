@@ -4,4 +4,5 @@ Permeate -> gross permeate flow/temp -> permeate EC -> tee -> (tank branch, low-
 Concentrate -> parallel manual needle valve (normal minimum discharge path) and normally-open auto-return motorized flush valve -> recombine -> concentrate flow/temp -> air-gapped drain.
 Atmospheric tank -> independent distribution pump + pressure switch + small bladder tank -> two ice makers + drinking faucet.
 Tank weight: rear hinge, two front load cells; calibrate empirically. High-high level float independently disables booster.
+Flow meters: owner-supplied CF-B7, **G1/2 BSPP (metric/British) threads, not NPT**; needs BSPP-to-NPT adapters. See `FLOW_METER_CF-B7.md`.
 All pressure ratings, flow ranges, potable-water compatibility, backflow protection, and actual relief discharge routing TBD pending component identification.
