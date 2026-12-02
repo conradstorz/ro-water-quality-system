@@ -112,6 +112,8 @@ def test_roundtrip(section, key, value):
         ("esptool", "get-security-info"),
         ("esptool", "read-flash-sfdp"),
         ("esptool", "read-flash-status"),
+        ("esptool", "read-flash"),
+        ("esptool", "read_flash"),
         ("espefuse", "summary"),
         ("espefuse", "dump"),
     ],
@@ -135,7 +137,6 @@ def test_allowlist_accepts_read_only(tool, sub):
         ("esptool", "load-ram"),
         ("esptool", "load_ram"),
         ("esptool", "run"),
-        ("esptool", "read-flash"),
         ("esptool", "merge-bin"),
         ("espefuse", "burn-efuse"),
         ("espefuse", "burn_efuse"),
@@ -279,3 +280,239 @@ def test_reset_into_app_never_asserts_dtr(monkeypatch):
     for i, (line, _value) in enumerate(ser.writes):
         if line == "rts":
             assert ser.writes[i + 1][0] == "dtr"
+
+
+# ------------------------------------------------- main-controller board
+
+
+CONTROLLER_REPORT = [
+    "controller_bringup: free text, ignored",
+    "PROBE report.begin=1",
+    "PROBE boot.tca9554_in=0xff",
+    "PROBE boot.tca9554_out=0x00",
+    "PROBE boot.tca9554_cfg=0xff",
+    "PROBE boot.reset_reason=POWERON",
+    "PROBE chip.model=ESP32-S3",
+    "PROBE flash.jedec_id=0x204018",
+    "PROBE psram.size=8388608",
+    "PROBE i2c.scan=0x20,0x51",
+    "PROBE tca9554.init_out_readback=0x00",
+    "PROBE rtc.os_flag=1",
+    "PROBE di.4=1",
+    "PROBE report.not_covered=relay_leds,relay_clicks,di_wetting_voltage",
+    "PROBE report.end=1",
+]
+
+
+def test_parse_controller_report():
+    log = bc.parse_probe_lines(CONTROLLER_REPORT)
+    assert log.complete
+    assert log.last("boot.tca9554_out") == "0x00"
+    assert log.last("i2c.scan") == "0x20,0x51"
+    assert log.last("report.not_covered").split(",")[0] == "relay_leds"
+    assert "controller_bringup:" not in json.dumps(log.to_json_dict())
+
+
+def test_controller_factory_backup_plan_reads_full_flash(tmp_path):
+    bin_path = tmp_path / "controller-factory-x.bin"
+    plan = bc.controller_pre_erase_plan(bin_path)
+    for tool, sub, args, after in plan:
+        bc.build_command(tool, "COM1", sub, args, after=after)
+    subs = [(step[0], step[1]) for step in plan]
+    assert ("esptool", "flash-id") in subs
+    assert ("espefuse", "summary") in subs
+    (read,) = [step[2] for step in plan if step[1] == "read-flash"]
+    assert read == ("0", "0x1000000", str(bin_path))
+
+
+def test_controller_plan_stays_in_bootloader_until_last_esptool_step(tmp_path):
+    """--after no-reset on every connecting esptool step but the last (hard-reset)."""
+    plan = bc.controller_pre_erase_plan(tmp_path / "f.bin")
+    connecting = [step for step in plan if step[0] == "esptool" and step[1] != "version"]
+    assert [step[3] for step in connecting[:-1]] == ["no-reset"] * (len(connecting) - 1)
+    assert connecting[-1][3] == "hard-reset"
+    assert connecting[-1][1] == "read-flash"
+    # the last esptool step is the final step: nothing reconnects after the reset
+    assert plan[-1] is connecting[-1]
+    assert all(step[3] is None for step in plan if step[0] == "espefuse" or step[1] == "version")
+    argvs = {
+        step[1]: bc.build_command(step[0], "COM1", step[1], step[2], after=step[3]) for step in plan
+    }
+    assert argvs["chip-id"] == [
+        "esptool",
+        "--chip",
+        "esp32s3",
+        "--port",
+        "COM1",
+        "--after",
+        "no-reset",
+        "chip-id",
+    ]
+    assert argvs["read-flash"][5:8] == ["--after", "hard-reset", "read-flash"]
+    assert "--after" not in argvs["summary"] and "--after" not in argvs["version"]
+
+
+@pytest.mark.parametrize(
+    "tool,sub,after",
+    [
+        ("esptool", "chip-id", "watchdog-reset"),
+        ("esptool", "chip-id", "soft-reset"),
+        ("esptool", "chip-id", "no-reset-stub"),
+        ("esptool", "chip-id", "write"),
+        ("esptool", "version", "no-reset"),
+        ("espefuse", "summary", "no-reset"),
+    ],
+)
+def test_after_option_is_allowlisted(tool, sub, after):
+    with pytest.raises(bc.ForbiddenCommandError):
+        bc.build_command(tool, "COM1", sub, after=after)
+
+
+def test_sensor_node_plan_has_no_after_option():
+    for tool, sub, args in bc.PRE_ERASE_PLAN:
+        assert "--after" not in bc.build_command(tool, "COM1", sub, args)
+
+
+def test_run_controller_factory_backup(tmp_path):
+    seen: list[list[str]] = []
+
+    def runner(argv):
+        seen.append(argv)
+        if "read-flash" in argv:
+            with open(argv[-1], "wb") as f:
+                f.truncate(bc.CONTROLLER_FLASH_SIZE)
+        return 0, "ok\n"
+
+    out, bin_path, ok = bc.run_controller_pre_erase(
+        "COM11", tmp_path, runner=runner, executables={"esptool": "E", "espefuse": "F"}
+    )
+    assert out.name.startswith("controller-preerase-") and out.suffix == ".log"
+    assert bin_path.name.startswith("controller-factory-") and bin_path.suffix == ".bin"
+    assert bin_path.parent == tmp_path
+    assert ok and bin_path.stat().st_size == bc.CONTROLLER_FLASH_SIZE
+    assert ":" not in out.name and ":" not in bin_path.name
+    joined = [" ".join(a).lower() for a in seen]
+    assert any("read-flash 0 0x1000000" in j for j in joined)
+    assert any(" flash-id" in j for j in joined)
+    assert any(a[0] == "F" and "summary" in a for a in seen)
+    assert seen[-1][seen[-1].index("--after") + 1] == "hard-reset"
+    for argv in seen:
+        subs = [t for t in argv if t in bc.ESPTOOL_ALLOWED | bc.ESPEFUSE_ALLOWED]
+        assert len(subs) == 1
+        assert not any(f in subs[0] for f in ("write", "erase", "burn", "load"))
+
+
+def test_read_flash_gets_a_long_timeout():
+    assert bc.command_timeout_s(["esptool", "--port", "X", "read-flash", "0", "1", "f"]) >= 1800
+    assert bc.command_timeout_s(["esptool", "--port", "X", "chip-id"]) == 120
+
+
+def test_capture_file_prefix_default_unchanged():
+    import inspect
+
+    assert inspect.signature(bc.capture).parameters["prefix"].default == "bringup"
+
+
+def test_cli_bringup_board_default_is_sensor_node():
+    args = cli.build_parser().parse_args(["bringup", "--port", "COM5"])
+    assert args.board == "sensor-node"
+
+
+def test_cli_bringup_sensor_node_capture_unchanged(monkeypatch, tmp_path):
+    calls = []
+
+    class _Log:
+        complete = True
+
+    def fake_capture(port, logs, **kw):
+        calls.append((port, logs, kw))
+        return tmp_path / "a", tmp_path / "b", _Log()
+
+    monkeypatch.setattr(bc, "capture", fake_capture)
+    assert cli.main(["bringup", "--port", "COM5", "--logs", str(tmp_path)]) == 0
+    assert calls[-1][2]["reset"] is True and calls[-1][2]["request_report"] is False
+    assert calls[-1][2].get("prefix", "bringup") == "bringup"
+    assert cli.main(["bringup", "--port", "COM5", "--no-reset", "--logs", str(tmp_path)]) == 0
+    assert calls[-1][2]["reset"] is False and calls[-1][2]["request_report"] is True
+
+
+@pytest.mark.parametrize("extra", [[], ["--no-reset"]])
+def test_cli_bringup_controller_never_resets(monkeypatch, tmp_path, extra):
+    calls = []
+
+    class _Log:
+        complete = False
+
+    def fake_capture(port, logs, **kw):
+        calls.append((port, logs, kw))
+        return tmp_path / "a", tmp_path / "b", _Log()
+
+    monkeypatch.setattr(bc, "capture", fake_capture)
+    argv = ["bringup", "--board", "controller", "--port", "COM12", "--logs", str(tmp_path)]
+    assert cli.main(argv + extra) == 1  # incomplete report
+    (port, logs, kw) = calls[0]
+    assert (port, logs) == ("COM12", tmp_path)
+    assert kw["reset"] is False and kw["request_report"] is True
+    assert kw["prefix"] == "controller-bringup"
+
+
+def test_cli_bringup_controller_backup_dispatch(monkeypatch, tmp_path):
+    calls = []
+
+    def fake(port, logs):
+        calls.append((port, logs))
+        return tmp_path / "x.log", tmp_path / "x.bin", True
+
+    monkeypatch.setattr(bc, "run_controller_pre_erase", fake)
+    monkeypatch.setattr(
+        bc, "run_pre_erase", lambda *a, **k: pytest.fail("sensor-node plan used for controller")
+    )
+    argv = ["bringup", "--board", "controller", "--port", "COM12", "--pre-erase"]
+    assert cli.main(argv + ["--logs", str(tmp_path)]) == 0
+    assert calls == [("COM12", tmp_path)]
+
+
+def _backup_runner(code: int, size: int | None):
+    def runner(argv):
+        if "read-flash" in argv:
+            if size is not None:
+                with open(argv[-1], "wb") as f:
+                    f.truncate(size)
+            return code, "read\n"
+        return 0, "ok\n"
+
+    return runner
+
+
+@pytest.mark.parametrize(
+    "code,size",
+    [(1, bc.CONTROLLER_FLASH_SIZE), (0, None), (0, 4096), (2, 4096), (0, 0x1000001)],
+)
+def test_controller_factory_backup_incomplete_is_not_ok(tmp_path, code, size):
+    _, bin_path, ok = bc.run_controller_pre_erase(
+        "COM11", tmp_path, runner=_backup_runner(code, size), executables={"esptool": "E"}
+    )
+    assert not ok
+    assert not bin_path.exists()  # a partial image never sits under the backup name
+    if size is not None:
+        assert bin_path.with_name(bin_path.name + ".partial").exists()
+
+
+def test_controller_backup_step_failure_is_not_ok(tmp_path):
+    def runner(argv):
+        if "read-flash" in argv:
+            with open(argv[-1], "wb") as f:
+                f.truncate(bc.CONTROLLER_FLASH_SIZE)
+            return 0, ""
+        return (1, "fail\n") if "flash-id" in argv else (0, "ok\n")
+
+    _, _, ok = bc.run_controller_pre_erase("COM11", tmp_path, runner=runner)
+    assert not ok
+
+
+def test_cli_controller_backup_incomplete_exits_1(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        bc, "run_controller_pre_erase", lambda port, logs: (tmp_path / "x", tmp_path / "y", False)
+    )
+    argv = ["bringup", "--board", "controller", "--port", "COM12", "--pre-erase"]
+    assert cli.main(argv + ["--logs", str(tmp_path)]) == 1

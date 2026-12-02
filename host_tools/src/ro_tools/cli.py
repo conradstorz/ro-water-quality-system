@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 from loguru import logger
 
-from ro_tools import bringup_capture, codegen, schema
+from ro_tools import bringup_capture, codegen, rs485_echo, schema
 from ro_tools.client import CommsError, ModbusExceptionError, SensorNodeClient
 from ro_tools.generated import registers as reg
 from ro_tools.monitor import OneWireBinding, _slot_unusable_cause, critical_required
@@ -131,10 +131,26 @@ def _positive_float(text: str) -> float:
     return value
 
 
+def _positive_int(text: str) -> int:
+    """Argparse type for a strictly positive integer.
+
+    :param text: Argument text.
+    :returns: The parsed value.
+    :raises argparse.ArgumentTypeError: If not an integer greater than zero.
+    """
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be greater than 0, got {text!r}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser.
 
-    :returns: Parser with the seven sub-commands.
+    :returns: Parser with the eight sub-commands.
     """
     parser = argparse.ArgumentParser(prog="ro-tools", description="RO protocol host tools")
     parser.add_argument(
@@ -189,21 +205,54 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--bindings", type=Path, default=DEFAULT_BINDINGS_PATH, metavar="PATH")
 
     p = sub.add_parser(
-        "bringup", help="capture the sensor-node bring-up probe report (firmware/bringup)"
+        "bringup",
+        help="capture a bring-up probe report (firmware/bringup or firmware/controller_bringup)",
     )
-    p.add_argument("--port", required=True, metavar="DEVICE", help='"COM" (CH343) port, e.g. COM5')
+    p.add_argument(
+        "--board",
+        choices=("sensor-node", "controller"),
+        default="sensor-node",
+        help="sensor-node (default, firmware/bringup) or controller (firmware/controller_bringup)",
+    )
+    p.add_argument(
+        "--port",
+        required=True,
+        metavar="DEVICE",
+        help='sensor node: "COM" (CH343) port; controller: native USB-C port; e.g. COM5',
+    )
     p.add_argument(
         "--pre-erase",
         action="store_true",
-        help="run read-only esptool/espefuse commands only (before erasing the factory image)",
+        help="run read-only esptool/espefuse commands only (before erasing the factory image);"
+        " controller: also a full 16 MB read-flash backup to logs/controller-factory-<ts>.bin"
+        " (exit 1 if any step failed or the image is not exactly 16 MB)",
     )
     p.add_argument("--logs", type=Path, default=bringup_capture.DEFAULT_LOG_DIR, metavar="DIR")
     p.add_argument("--timeout", type=_positive_float, default=120.0, metavar="S")
     p.add_argument(
         "--no-reset",
         action="store_true",
-        help="do not reset the board; send 'report' instead",
+        help="do not reset the board; send 'report' instead (always so for the controller)",
     )
+
+    p = sub.add_parser(
+        "rs485-echo",
+        help="RS485 echo test against the controller probe in 'rs485 echo' mode",
+    )
+    p.add_argument("--port", required=True, metavar="DEVICE", help="USB-RS485 adapter, e.g. COM8")
+    p.add_argument("--baud", required=True, type=_positive_int, metavar="B")
+    p.add_argument("--format", choices=sorted(rs485_echo.FORMATS), default="8N1")
+    p.add_argument("--frames", type=_positive_int, default=100, metavar="N")
+    p.add_argument(
+        "--timeout", type=_positive_float, default=1.0, metavar="S", help="per-frame reply timeout"
+    )
+    p.add_argument(
+        "--adapter-echo",
+        choices=("auto", "yes", "no"),
+        default="auto",
+        help="does the adapter hear its own transmission? auto infers it from the replies",
+    )
+    p.add_argument("--seed", type=int, default=None, help="random seed for reproducible frames")
     return parser
 
 
@@ -749,23 +798,77 @@ def _cmd_bringup(args: argparse.Namespace) -> int:
 
     :param args: Parsed arguments.
     :returns: Exit status: 0 on a complete report (or all pre-erase commands run),
-        1 on a partial capture, 2 on a serial error.
+        1 on a partial capture or (controller pre-erase) an incomplete factory backup
+        or failed step, 2 on a serial error.
     """
+    controller = args.board == "controller"
     if args.pre_erase:
-        bringup_capture.run_pre_erase(args.port, args.logs)
+        if controller:
+            _, _, backup_ok = bringup_capture.run_controller_pre_erase(args.port, args.logs)
+            return EXIT_OK if backup_ok else EXIT_FAIL
+        else:
+            bringup_capture.run_pre_erase(args.port, args.logs)
         return EXIT_OK
     try:
-        _, _, log = bringup_capture.capture(
-            args.port,
-            args.logs,
-            timeout_s=args.timeout,
-            reset=not args.no_reset,
-            request_report=args.no_reset,
-        )
+        if controller:
+            # Native USB re-enumerates on reset: never reset, ask for a report.
+            _, _, log = bringup_capture.capture(
+                args.port,
+                args.logs,
+                timeout_s=args.timeout,
+                reset=False,
+                request_report=True,
+                prefix="controller-bringup",
+            )
+        else:
+            _, _, log = bringup_capture.capture(
+                args.port,
+                args.logs,
+                timeout_s=args.timeout,
+                reset=not args.no_reset,
+                request_report=args.no_reset,
+            )
     except OSError as exc:
         logger.error("serial port {}: {}", args.port, exc)
         return EXIT_COMMS
     return EXIT_OK if log.complete else EXIT_FAIL
+
+
+def _cmd_rs485_echo(args: argparse.Namespace) -> int:
+    """Run the RS485 echo test against the controller probe.
+
+    :param args: Parsed arguments.
+    :returns: 0 if every frame came back intact, 1 otherwise (including an ambiguous
+        adapter echo mode), 2 on a serial error.
+    """
+    import random
+
+    forced = {"auto": None, "yes": True, "no": False}[args.adapter_echo]
+    try:
+        ser = rs485_echo.open_port(args.port, args.baud, args.format)
+    except OSError as exc:
+        logger.error("serial port {}: {}", args.port, exc)
+        return EXIT_COMMS
+    try:
+        report = rs485_echo.run_echo_test(
+            ser,
+            frames=args.frames,
+            timeout_s=args.timeout,
+            baud=args.baud,
+            fmt=args.format,
+            rng=random.Random(args.seed),
+            adapter_echo=forced,
+        )
+    except OSError as exc:
+        logger.error("serial port {}: {}", args.port, exc)
+        return EXIT_COMMS
+    finally:
+        close = getattr(ser, "close", None)
+        if close is not None:
+            close()
+    for line in report.summary_lines():
+        print(line)
+    return EXIT_OK if report.all_ok else EXIT_FAIL
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -791,6 +894,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_onewire(parser, args)
         if args.command == "bringup":
             return _cmd_bringup(args)
+        if args.command == "rs485-echo":
+            return _cmd_rs485_echo(args)
         return _cmd_publish_status(parser, args)
     finally:
         logger.remove()

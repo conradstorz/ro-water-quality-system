@@ -1,10 +1,15 @@
-"""Capture and parse the sensor-node bring-up probe output (``firmware/bringup``).
+"""Capture and parse the bring-up probe output.
+
+Two boards: the sensor node (``firmware/bringup``, CH343 "COM" port) and the
+main-controller board (``firmware/controller_bringup``, native USB CDC). Both probes
+print the same ``PROBE <section>.<key>=<value>`` grammar.
 
 Two modes:
 
 * **pre-erase**: run a fixed set of *read-only* ``esptool`` / ``espefuse`` commands
-  against the board (still holding its factory firmware) and save their output. A
-  hard allowlist refuses every write, erase, burn or RAM-load command.
+  against the board (still holding its factory firmware) and save their output. For
+  the controller this includes a full 16 MB ``read-flash`` backup of the shipped
+  image. A hard allowlist refuses every write, erase, burn or RAM-load command.
 * **capture**: read the probe's serial output until ``PROBE report.end`` (or a
   timeout), save the raw log and a JSON file of the parsed ``PROBE`` key/values.
 
@@ -42,12 +47,17 @@ ESPTOOL_ALLOWED: frozenset[str] = frozenset(
         "get-security-info",
         "read-flash-sfdp",
         "read-flash-status",
+        # read-only: copies flash to a host file (controller factory-image backup)
+        "read-flash",
         "version",
     }
 )
 #: Read-only espefuse v5 sub-commands. Nothing else may be run.
 ESPEFUSE_ALLOWED: frozenset[str] = frozenset({"summary", "dump", "check-error"})
 _ALLOWED: dict[str, frozenset[str]] = {"esptool": ESPTOOL_ALLOWED, "espefuse": ESPEFUSE_ALLOWED}
+#: esptool v5 ``--after`` values that may be passed (espefuse has no ``--after``).
+#: ``no-reset`` keeps the chip in the ROM bootloader between commands.
+AFTER_ALLOWED: frozenset[str] = frozenset({"no-reset", "hard-reset"})
 #: Substrings that are refused anywhere in an argument list (defence in depth).
 _FORBIDDEN_FRAGMENTS: tuple[str, ...] = (
     "write",
@@ -75,6 +85,13 @@ PRE_ERASE_PLAN: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("esptool", "read-flash-sfdp", ("12", "4")),
     ("espefuse", "summary", ()),
 )
+
+#: Main-controller module flash size (ESP32-S3-WROOM-1U-N16R8, vendor data).
+CONTROLLER_FLASH_SIZE = 0x1000000
+#: Subprocess timeout for ordinary commands, in seconds.
+COMMAND_TIMEOUT_S = 120.0
+#: Subprocess timeout for ``read-flash`` (16 MB; slow on a UART bridge), in seconds.
+READ_FLASH_TIMEOUT_S = 3600.0
 
 _PROBE_RE = re.compile(
     r"(?:^|[\s>])PROBE (?P<key>[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)=(?P<value>.*)$"
@@ -117,7 +134,12 @@ def check_command(tool: str, subcommand: str, args: Sequence[str] = ()) -> None:
 
 
 def build_command(
-    tool: str, port: str, subcommand: str, args: Sequence[str] = (), executable: str | None = None
+    tool: str,
+    port: str,
+    subcommand: str,
+    args: Sequence[str] = (),
+    executable: str | None = None,
+    after: str | None = None,
 ) -> list[str]:
     """Build an argument vector for an allowlisted command.
 
@@ -126,18 +148,32 @@ def build_command(
     :param subcommand: Sub-command name.
     :param args: Extra arguments.
     :param executable: Executable path; defaults to ``tool``.
+    :param after: esptool ``--after`` value from :data:`AFTER_ALLOWED`, or ``None``
+        for esptool's default.
     :returns: Argument vector for :func:`subprocess.run`.
-    :raises ForbiddenCommandError: If the command is not allowlisted.
+    :raises ForbiddenCommandError: If the command or the ``--after`` value is not allowed.
     """
     check_command(tool, subcommand, args)
     sub = normalize_subcommand(subcommand)
     exe = executable or tool
+    if after is not None and (tool != "esptool" or sub == "version" or after not in AFTER_ALLOWED):
+        raise ForbiddenCommandError(f"--after {after!r} not allowed for {tool} {sub}")
     if sub == "version":
         return [exe, sub]
-    return [exe, "--chip", "esp32s3", "--port", port, sub, *args]
+    options = ["--after", after] if after is not None else []
+    return [exe, "--chip", "esp32s3", "--port", port, *options, sub, *args]
 
 
 Runner = Callable[[list[str]], tuple[int, str]]
+
+
+def command_timeout_s(argv: Sequence[str]) -> float:
+    """Return the subprocess timeout for an argument vector.
+
+    :param argv: Argument vector from :func:`build_command`.
+    :returns: :data:`READ_FLASH_TIMEOUT_S` for ``read-flash``, else :data:`COMMAND_TIMEOUT_S`.
+    """
+    return READ_FLASH_TIMEOUT_S if "read-flash" in argv else COMMAND_TIMEOUT_S
 
 
 def _subprocess_runner(argv: list[str]) -> tuple[int, str]:
@@ -146,7 +182,9 @@ def _subprocess_runner(argv: list[str]) -> tuple[int, str]:
     :param argv: Argument vector.
     :returns: ``(returncode, stdout+stderr)``.
     """
-    proc = subprocess.run(argv, capture_output=True, text=True, timeout=120, check=False)
+    proc = subprocess.run(
+        argv, capture_output=True, text=True, timeout=command_timeout_s(argv), check=False
+    )
     return proc.returncode, proc.stdout + proc.stderr
 
 
@@ -172,25 +210,130 @@ def run_pre_erase(
     :param executables: Optional ``{"esptool": path, "espefuse": path}`` overrides.
     :returns: Path of the written log.
     """
-    run = runner or _subprocess_runner
-    exes = executables or {}
     log_dir.mkdir(parents=True, exist_ok=True)
     out = log_dir / f"bringup-preerase-{timestamp()}.log"
+    _run_plan(port, PRE_ERASE_PLAN, out, runner, executables)
+    return out
+
+
+#: One plan step: (tool, sub-command, args) or (tool, sub-command, args, ``--after``).
+PlanStep = tuple[str, str, tuple[str, ...]] | tuple[str, str, tuple[str, ...], str | None]
+
+
+def controller_pre_erase_plan(
+    bin_path: Path,
+) -> tuple[tuple[str, str, tuple[str, ...], str | None], ...]:
+    """Return the read-only pre-erase plan for the main-controller board.
+
+    Every esptool step but the last runs with ``--after no-reset`` so the chip stays
+    in the ROM bootloader and the native USB port is not re-enumerated mid-sequence.
+    ``espefuse`` (which has no ``--after`` option) runs before the last esptool step;
+    that last step, the full ``read-flash``, ends with ``--after hard-reset`` back
+    into the app.
+
+    :param bin_path: Host file for the full flash backup.
+    :returns: ``(tool, sub-command, args, after)`` steps: identification, ``flash-id``,
+        ``espefuse summary``, then a full :data:`CONTROLLER_FLASH_SIZE` ``read-flash``
+        to ``bin_path``.
+    """
+    return (
+        ("esptool", "version", (), None),
+        ("esptool", "chip-id", (), "no-reset"),
+        ("esptool", "read-mac", (), "no-reset"),
+        ("esptool", "flash-id", (), "no-reset"),
+        ("espefuse", "summary", (), None),
+        (
+            "esptool",
+            "read-flash",
+            ("0", hex(CONTROLLER_FLASH_SIZE), str(bin_path)),
+            "hard-reset",
+        ),
+    )
+
+
+def run_controller_pre_erase(
+    port: str,
+    log_dir: Path = DEFAULT_LOG_DIR,
+    runner: Runner | None = None,
+    executables: dict[str, str] | None = None,
+) -> tuple[Path, Path, bool]:
+    """Run the controller's read-only pre-erase plan, including the factory backup.
+
+    The backup counts as complete only if every step exited 0 and the image is exactly
+    :data:`CONTROLLER_FLASH_SIZE` bytes. A failed or wrong-sized image is moved to
+    ``<name>.bin.partial`` (never deleted) so it cannot be mistaken for the backup.
+
+    :param port: Serial port of the board's native USB port.
+    :param log_dir: Output directory (its path must not contain a forbidden fragment
+        such as ``write`` or ``erase``: the backup path is an esptool argument).
+    :param runner: Command runner (injected by tests); defaults to :mod:`subprocess`.
+    :param executables: Optional ``{"esptool": path, "espefuse": path}`` overrides.
+    :returns: ``(command log path, factory image path, backup complete)``.
+    """
+    log_dir.mkdir(parents=True, exist_ok=True)
+    ts = timestamp()
+    out = log_dir / f"controller-preerase-{ts}.log"
+    bin_path = log_dir / f"controller-factory-{ts}.bin"
+    plan = controller_pre_erase_plan(bin_path)
+    codes = _run_plan(port, plan, out, runner, executables)
+    read_code = next(c for step, c in zip(plan, codes, strict=True) if step[1] == "read-flash")
+    size = bin_path.stat().st_size if bin_path.is_file() else None
+    image_ok = read_code == 0 and size == CONTROLLER_FLASH_SIZE
+    if not image_ok:
+        logger.error(
+            "factory backup INCOMPLETE (read-flash exit {}, {} of {} bytes): do NOT erase the board",
+            read_code,
+            size,
+            CONTROLLER_FLASH_SIZE,
+        )
+        if bin_path.exists():
+            partial = bin_path.with_name(bin_path.name + ".partial")
+            bin_path.rename(partial)
+            logger.warning("moved incomplete image to {}", partial)
+    elif any(codes):
+        logger.error("a pre-erase step failed (see {}); backup image kept", out)
+    else:
+        logger.info("factory backup complete: {} ({} bytes)", bin_path, size)
+    return out, bin_path, image_ok and not any(codes)
+
+
+def _run_plan(
+    port: str,
+    plan: Sequence[PlanStep],
+    out: Path,
+    runner: Runner | None,
+    executables: dict[str, str] | None,
+) -> list[int]:
+    """Run every step of a read-only plan and write the combined output to ``out``.
+
+    :param port: Serial port.
+    :param plan: ``(tool, sub-command, args[, after])`` steps; each is allowlist-checked.
+    :param out: Log file to write.
+    :param runner: Command runner; defaults to :mod:`subprocess`.
+    :param executables: Optional executable overrides.
+    :returns: Exit code of each step, in plan order (``-1`` if it could not be run).
+    """
+    run = runner or _subprocess_runner
+    exes = executables or {}
     chunks: list[str] = []
-    for tool, sub, args in PRE_ERASE_PLAN:
+    codes: list[int] = []
+    for step in plan:
+        tool, sub, args = step[0], step[1], step[2]
+        after = step[3] if len(step) > 3 else None
         exe = exes.get(tool) or shutil.which(tool) or tool
-        argv = build_command(tool, port, sub, args, executable=exe)
+        argv = build_command(tool, port, sub, args, executable=exe, after=after)
         logger.info("running: {}", " ".join(argv))
         try:
             code, text = run(argv)
         except (OSError, subprocess.SubprocessError) as exc:
             code, text = -1, f"failed to run: {exc}\n"
         chunks.append(f"$ {' '.join(argv)}\n# exit {code}\n{text}\n")
+        codes.append(code)
         if code != 0:
             logger.warning("{} {} exited {}", tool, sub, code)
     out.write_text("".join(chunks), encoding="utf-8")
     logger.info("wrote {}", out)
-    return out
+    return codes
 
 
 @dataclass
@@ -293,20 +436,24 @@ def capture(
     timeout_s: float = 120.0,
     reset: bool = True,
     request_report: bool = False,
+    prefix: str = "bringup",
 ) -> tuple[Path, Path, ProbeLog]:
     """Read the probe's console until ``PROBE report.end`` or timeout and save it.
 
-    :param port: Serial port of the "COM" (CH343) USB port.
+    :param port: Serial port: the sensor node's "COM" (CH343) port or the
+        controller's native USB port.
     :param log_dir: Output directory.
     :param timeout_s: Give up after this many seconds.
-    :param reset: Reset the board into the app on open (CH343 auto-reset lines).
+    :param reset: Reset the board into the app on open (CH343 auto-reset lines; never
+        for the controller, whose native USB port re-enumerates on reset).
     :param request_report: Send ``report`` after opening (use with ``reset=False``).
+    :param prefix: Log file stem prefix (``<prefix>-<ts>.log/.json``).
     :returns: ``(raw log path, JSON path, parsed log)``.
     """
     import serial  # local import: tests of the pure functions need no serial port
 
     log_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"bringup-{timestamp()}"
+    stem = f"{prefix}-{timestamp()}"
     raw_path = log_dir / f"{stem}.log"
     json_path = log_dir / f"{stem}.json"
     ser = serial.Serial()
