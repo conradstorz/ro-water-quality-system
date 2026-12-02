@@ -38,6 +38,25 @@ uv run ro-tools publish-status (--tcp HOST:PORT | --serial DEVICE) --state NAME 
 - `publish-status`: write one display-only controller status block (exit 2 / 3 as for `read`). Options: `--pump off|on|unknown` (default `unknown`), `--fault-code`, `--severity`, `--fault-count`, `--sequence`. Range errors exit 1 before any connection is opened. Consistency is not checked locally: the simulator rejects inconsistent fault code/severity/count with a Modbus exception (exit 3) and logs the reason at WARNING.
   `uv run ro-tools publish-status --tcp 127.0.0.1:5020 --state production --pump on --sequence 1`
 
+## Bench bring-up
+
+```
+uv run ro-tools bringup --port DEVICE [--board sensor-node|controller] [--pre-erase] [--no-reset] [--logs DIR] [--timeout S]
+uv run ro-tools rs485-echo --port DEVICE --baud B [--format 8N1|8E1] [--frames N] [--timeout S] [--adapter-echo auto|yes|no] [--seed N]
+```
+
+- `bringup`: capture a bring-up probe report (`PROBE <section>.<key>=<value>` lines) until `PROBE report.end` or `--timeout` (default 120 s), and save the raw log plus a JSON file of the parsed values in `logs/` (repo root). Exit 0 on a complete report, 1 on a partial one, 2 on a serial error.
+  - `--board sensor-node` (default, `firmware/bringup`, CH343 "COM" port): resets the board into the app and reads the boot report; `--no-reset` sends `report` instead. Files: `logs/bringup-<ts>.{log,json}`.
+  - `--board controller` (`firmware/controller_bringup`, native USB-C port): never resets (native USB re-enumerates on reset; `--no-reset` is accepted and changes nothing), sends `report`. Files: `logs/controller-bringup-<ts>.{log,json}`.
+  - `--pre-erase`: only read-only `esptool` / `espefuse` commands, before the factory image is erased. Sensor node: chip, MAC, flash ID/status/SFDP, security info, eFuse summary → `logs/bringup-preerase-<ts>.log`. Controller: chip, MAC, `flash-id`, eFuse summary, then a full 16 MB `read-flash 0 0x1000000` backup of the shipped image → `logs/controller-factory-<ts>.bin`; output → `logs/controller-preerase-<ts>.log`. The esptool steps before the backup run with `--after no-reset` (the chip stays in the ROM bootloader, so the native USB port is not re-enumerated mid-sequence); the backup, the last step, ends with `--after hard-reset` back into the app. It exits 1 unless every step exited 0 and the image is exactly 16 MB; an incomplete image is moved to `*.bin.partial`. Do not erase the board after exit 1. Every command passes `bringup_capture.ESPTOOL_ALLOWED` / `ESPEFUSE_ALLOWED`; write, erase, burn and RAM-load commands (and any argument containing those words, so keep them out of `--logs`) are refused in code and by tests.
+  `uv run ro-tools bringup --board controller --port COM12 --pre-erase`
+  `uv run ro-tools bringup --board controller --port COM12`
+- `rs485-echo`: with the controller probe in `rs485 echo <baud> <fmt>` mode, send `--frames` frames (default 100) of 8-32 random bytes, first byte = sequence number, from the PC's USB-RS485 adapter and wait up to `--timeout` (default 1 s) per frame. Each frame is counted `ok`, `timeout`, `mismatch` (wrong or extra bytes), `short` (correct but incomplete) or `ambiguous`; round-trip min/max/mean (ms, to the last reply byte) is printed for ok frames, plus the byte total the probe should report as `rs485.echo_rx_bytes`. Exit 0 only if every frame is ok; 1 otherwise; 2 on a serial error. Required test points: 9600 8N1 (vendor) and 19200 8E1 (project).
+  `uv run ro-tools rs485-echo --port COM8 --baud 9600 --format 8N1 --frames 200`
+  `uv run ro-tools rs485-echo --port COM8 --baud 19200 --format 8E1 --frames 200`
+
+  Adapter self-echo: a 2-wire adapter may hear its own transmission, and the probe replies with the same bytes, so content cannot tell them apart. Byte counts can: an echoing adapter returns each frame twice (or once if the board is silent), a non-echoing one once (or not at all). `--adapter-echo auto` (default) infers the mode from a frame received twice (echoes) or a frame with no bytes at all (does not echo), and strips the echo. If every frame came back exactly once the run is `ambiguous` and fails: confirm with the probe's `echo_rx_bytes` and rerun with `--adapter-echo yes` or `no`.
+
 ## 1-Wire device names
 
 `config/onewire_bindings.yaml` (repo root, the default for `--bindings PATH`) maps each 1-Wire ROM to a `role` and a display `label` (1-11 LCD-safe characters; column 20 of every LCD row is reserved for a fault/status indicator). Names are display-only: they never affect validity, node health or `production_permitted`.
