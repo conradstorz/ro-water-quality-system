@@ -1,0 +1,26 @@
+{
+  "name": "sensor_node",
+  "version": "0.1.0",
+  "build": {
+    "flags": [
+      "-std=c++17",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wunused-parameter",
+      "-Wsign-compare",
+      "-Wmissing-field-initializers",
+      "-Wenum-conversion",
+      "-Werror=extra",
+      "-Werror=unused-function",
+      "-Werror=unused-variable",
+      "-Werror=unused-but-set-variable",
+      "-Werror=deprecated-declarations",
+      "-Werror=uninitialized",
+      "-Werror=maybe-uninitialized",
+      "-Werror=array-bounds"
+    ]
+  }
+}

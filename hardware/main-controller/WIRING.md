@@ -37,7 +37,7 @@ Each sensor node takes 24 V from the trunk; it has its own regulation (sensor-no
 |---|---|---|
 | 24 VDC supply (+) via F1 | Controller PWR IN (+) `[T]` | 7-36 V input; the controller runs from the same 24 V supply as the trunk (interconnect spec). Size F1 for the board, TBD. |
 | 24 VDC supply (-) | Controller PWR IN (-) `[T]` | Common return with the trunk GND (pins 7/8). The 12 V valve/coil rail return relationship is TBD; keep all of it separate from mains earth. |
-| 24 VDC via F4 | RJ45 trunk +24V (pins 1, 2) | F4 is the 24 V trunk fuse (fuse per node, values TBD). Sensor nodes take power from the trunk and have their own regulation (`sensor-node/HARDWARE_SPEC.md`). The 12 V rail (valves, contactor coil) is separate, final supply TBD (`hardware/power/POWER_AND_WIRING.md`). |
+| 24 VDC via F4 | RJ45 trunk +24V (pins 1, 2) | Superseded by ADR-0013 (2026-11-30): the controller may have its own supply, injected through the same chain fuse, reverse block and OR-ing diode as a node's barrel jack, or run from the trunk. The controller-end trunk interface is TBD. F4 was the 24 V trunk fuse (fuse per node, values TBD). Sensor nodes take power from the trunk and have their own regulation (`sensor-node/HARDWARE_SPEC.md`). The 12 V rail (valves, contactor coil) is separate, final supply TBD (`hardware/power/POWER_AND_WIRING.md`). |
 
 Do not power the board from USB-C and the 7-36 V terminal at the same time until the manual confirms it is safe (open item in `reference/README.md`). Use USB-C only for programming with loads disconnected.
 
