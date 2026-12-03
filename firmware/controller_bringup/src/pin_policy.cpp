@@ -35,6 +35,7 @@ constexpr uint8_t kRegConfig = 0x03;
 // RS485 on UART1.
 constexpr int kRs485Tx = 17;
 constexpr int kRs485Rx = 18;
+constexpr size_t kRs485RxBufferBytes = 1024;  // a 100-register reply is 205 bytes
 // W5500.
 constexpr int kEthPhyAddr = 1;
 constexpr int kEthCs = 16;
@@ -366,6 +367,7 @@ bool buzzer_tone(uint32_t hz, uint32_t ms) {
 }
 
 void rs485_begin(uint32_t baud, uint32_t config) {
+    Serial1.setRxBufferSize(kRs485RxBufferBytes);  // only takes effect before begin()
     Serial1.begin(baud, config, kRs485Rx, kRs485Tx);
 }
 

@@ -20,7 +20,7 @@ The global `-v` / `--verbose` flag (before the command) logs at DEBUG level; the
 ```
 uv run ro-tools validate [PATH]
 uv run ro-tools generate [--check]
-uv run ro-tools sim (--tcp HOST:PORT | --serial DEVICE) [--preset NAME] [--period SECONDS] [--nodes TYPE:ID,...]
+uv run ro-tools sim (--tcp HOST:PORT | --serial DEVICE) [--preset NAME] [--period SECONDS] [--nodes TYPE:ID,...] [--stats SECONDS]
 uv run ro-tools read (--tcp HOST:PORT | --serial DEVICE) [--unit-id N] [--timeout S]
 uv run ro-tools publish-status (--tcp HOST:PORT | --serial DEVICE) --state NAME [options]
 ```
@@ -32,6 +32,8 @@ uv run ro-tools publish-status (--tcp HOST:PORT | --serial DEVICE) --state NAME 
 - `sim`: run the simulated sensor node until Ctrl-C. A new snapshot is committed every `--period` seconds (default 1.0). Presets: `healthy` (default), `critical_sensor_invalid`, `stale`, `frozen_sequence`, `silent`, `pressure_failed` (needs a pressure channel; rejected for tank nodes). `--nodes ro_skid:1,tank:2` simulates several nodes on one bus (unit ids 1..15, preset applied to each); without it, one full node on unit 1.
   `uv run ro-tools sim --tcp 127.0.0.1:5020 --preset healthy`
   `uv run ro-tools sim --tcp 127.0.0.1:5020 --nodes ro_skid:1,tank:2`
+  With `--serial` the simulator counts what it sees on the line and prints, on exit (including Ctrl-C) and every `--stats` seconds if that is greater than 0 (default 0 = only on exit), one line: `rtu: requests=<n> responses=<n> bad_frames=<n> echo_stripped=<n> silent=<n>`. `requests` = frames with a valid CRC handed to the node(s); `responses` = frames sent back; `bad_frames` = frames discarded for a bad CRC or length; `echo_stripped` = bursts that began with the adapter's echo of our own transmission (stripped); `silent` = valid frames left unanswered (another unit id, exception bit set, or the `silent` preset). `--stats` with `--tcp` is a usage error.
+  `uv run ro-tools sim --serial COMy --stats 10` is the PC end of the controller probe's Modbus master test (`modbus read` / `modbus poll`, see `firmware/controller_bringup/README.md`): 19200 8E1, unit 1, preset `healthy`. During a `modbus poll <n>`, the `rtu:` `requests` figure (a running total since the simulator started) should rise by exactly the probe's `modbus.requests`.
 - `read`: print one decoded snapshot (from `--unit-id`, default 1, range 1..15), one line per field, with scaled values and units, the validity bits set, and whether all critical validity bits are set. Exit 2 on communication failure, 3 on a Modbus exception.
   `uv run ro-tools read --tcp 127.0.0.1:5020`
   `uv run ro-tools read --tcp 127.0.0.1:5020 --unit-id 2`

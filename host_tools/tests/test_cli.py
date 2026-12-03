@@ -341,3 +341,95 @@ def test_generate_filesystem_error_exits_1(monkeypatch, capsys, argv):
     monkeypatch.setattr(cli.codegen, "is_current", boom)
     assert cli.main(argv) == 1
     assert "read-only checkout" in capsys.readouterr().err
+
+
+def test_sim_stats_with_tcp_is_usage_error(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["sim", "--tcp", "127.0.0.1:0", "--stats", "1"])
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert "--stats" in captured.err
+    assert "SIMULATED" not in captured.out
+
+
+def test_parser_sim_stats_defaults_off():
+    args = cli.build_parser().parse_args(["sim", "--serial", "COM5"])
+    assert args.stats == 0.0
+    args = cli.build_parser().parse_args(["sim", "--serial", "COM5", "--stats", "2.5"])
+    assert args.stats == 2.5
+
+
+@pytest.mark.parametrize("text", ["-1", "abc", "inf", "nan"])
+def test_parser_rejects_bad_stats(text):
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["sim", "--serial", "COM5", "--stats", text])
+
+
+class _IdlePort:
+    """Stands in for serial.Serial: always idle (no bytes, short timeout)."""
+
+    def __init__(self, *args, **kwargs):
+        self.closed = False
+
+    def read(self, size=1):
+        import time
+
+        time.sleep(0.005)
+        return b""
+
+    def write(self, data):
+        return len(data)
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("extra", [[], ["--nodes", "ro_skid:1,tank:2"]])
+def test_sim_serial_stats_prints_periodically_and_on_exit(monkeypatch, capsys, extra):
+    import time
+
+    import serial
+
+    monkeypatch.setattr(serial, "Serial", _IdlePort)
+
+    def short_loop(responders, period, alive, what):
+        time.sleep(0.3)
+        return cli.EXIT_OK
+
+    monkeypatch.setattr(cli, "_commit_loop", short_loop)
+    assert cli.main(["sim", "--serial", "COM99", "--stats", "0.05", *extra]) == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("rtu: ")]
+    expected = "rtu: requests=0 responses=0 bad_frames=0 echo_stripped=0 silent=0"
+    assert len(lines) >= 3  # several periodic lines plus the final one
+    assert all(ln == expected for ln in lines)
+
+
+def test_sim_serial_prints_stats_once_on_exit_when_off(monkeypatch, capsys):
+    import serial
+
+    monkeypatch.setattr(serial, "Serial", _IdlePort)
+    monkeypatch.setattr(cli, "_commit_loop", lambda *a: cli.EXIT_OK)
+    assert cli.main(["sim", "--serial", "COM99"]) == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("rtu: ")]
+    assert lines == ["rtu: requests=0 responses=0 bad_frames=0 echo_stripped=0 silent=0"]
+
+
+def test_sim_serial_prints_stats_on_ctrl_c(monkeypatch, capsys):
+    import serial
+
+    monkeypatch.setattr(serial, "Serial", _IdlePort)
+
+    def ctrl_c(self):
+        raise KeyboardInterrupt
+
+    real_loop = cli._commit_loop
+
+    def loop_then_ctrl_c(*args):
+        # The loop's first commit stands in for the user pressing Ctrl-C.
+        monkeypatch.setattr(RegisterBank, "commit", ctrl_c)
+        return real_loop(*args)
+
+    monkeypatch.setattr(cli, "_commit_loop", loop_then_ctrl_c)
+    assert cli.main(["sim", "--serial", "COM99", "--stats", "10", "--period", "0.05"]) == 0
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("rtu: ")]
+    assert lines == ["rtu: requests=0 responses=0 bad_frames=0 echo_stripped=0 silent=0"]

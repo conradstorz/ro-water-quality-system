@@ -200,7 +200,10 @@ void rgb_write(uint8_t r, uint8_t g, uint8_t b);
 bool buzzer_tone(uint32_t hz, uint32_t ms);
 
 /**
- * @brief Open UART1 on the RS485 pins.
+ * @brief Open UART1 on the RS485 pins with a 1024-byte RX buffer.
+ *
+ * The buffer holds a whole 125-register Modbus reply (255 bytes) plus its
+ * self-echo; harmless to the echo and transmit tests.
  * @param baud Baud rate.
  * @param config Arduino SerialConfig (SERIAL_8N1, SERIAL_8E1).
  */
