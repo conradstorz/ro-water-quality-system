@@ -6,6 +6,7 @@ import socket
 import socketserver
 import threading
 import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, Self
 
 from loguru import logger
@@ -207,7 +208,47 @@ class SerialLike(Protocol):
         ...
 
 
-def serve_rtu_on(responder: SupportsRespond, port: SerialLike, stop: threading.Event) -> None:
+@dataclass
+class RtuStats:
+    """Counters kept by :func:`serve_rtu_on` (evidence of what the PC end saw).
+
+    The loop thread increments the counters; another thread may read them for a
+    summary (plain int reads, no lock needed for a display-only figure).
+    """
+
+    #: Idle-gap bursts received (including bursts that were only an echo).
+    bursts: int = 0
+    #: Frames with a valid CRC handed to the responder.
+    frames_dispatched: int = 0
+    #: Frames discarded by :func:`~ro_tools.sim.frames.parse_rtu` (bad CRC, too short).
+    bad_frames: int = 0
+    #: Bursts that began with the echo of our own last transmission.
+    echo_stripped_bursts: int = 0
+    #: Response frames written.
+    responses_sent: int = 0
+    #: Dispatched frames the responder did not answer (other unit, dropped, exception bit).
+    silent: int = 0
+
+    def summary(self) -> str:
+        """Format the one-line summary printed by ``ro-tools sim --stats``.
+
+        :returns: ``rtu: requests=<n> responses=<n> bad_frames=<n> echo_stripped=<n>
+            silent=<n>``.
+        """
+        return (
+            f"rtu: requests={self.frames_dispatched} responses={self.responses_sent}"
+            f" bad_frames={self.bad_frames} echo_stripped={self.echo_stripped_bursts}"
+            f" silent={self.silent}"
+        )
+
+
+def serve_rtu_on(
+    responder: SupportsRespond,
+    port: SerialLike,
+    stop: threading.Event,
+    *,
+    stats: RtuStats | None = None,
+) -> None:
     """Run the RTU loop on an open port until ``stop`` is set.
 
     Bytes are grouped into a burst by an idle gap (a read timeout with bytes
@@ -224,7 +265,10 @@ def serve_rtu_on(responder: SupportsRespond, port: SerialLike, stop: threading.E
     :param responder: Responder that answers requests (a node or a bus).
     :param port: Open port with a short read timeout.
     :param stop: Set to end the loop.
+    :param stats: Optional counters to update; the loop behaves the same without them.
     """
+    if stats is None:
+        stats = RtuStats()
     buf = bytearray()
     sent = bytearray()
     while not stop.is_set():
@@ -237,21 +281,28 @@ def serve_rtu_on(responder: SupportsRespond, port: SerialLike, stop: threading.E
         if not buf:
             continue
         burst, buf = bytes(buf), bytearray()
+        stats.bursts += 1
         if sent and burst.startswith(sent):
             logger.debug("stripping {} echoed byte(s)", len(sent))
             burst = burst[len(sent) :]
+            stats.echo_stripped_bursts += 1
         sent.clear()
         for frame in split_rtu_requests(burst):
             try:
                 unit, pdu = parse_rtu(frame)
             except FrameError as exc:
                 logger.debug("discarding frame: {}", exc)
+                stats.bad_frames += 1
                 continue
+            stats.frames_dispatched += 1
             resp = responder.respond(unit, pdu)
-            if resp is not None:
-                out = build_rtu(unit, resp)
-                port.write(out)
-                sent += out
+            if resp is None:
+                stats.silent += 1
+                continue
+            out = build_rtu(unit, resp)
+            port.write(out)
+            sent += out
+            stats.responses_sent += 1
 
 
 def open_serial_port(

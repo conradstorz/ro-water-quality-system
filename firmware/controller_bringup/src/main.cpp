@@ -93,6 +93,9 @@ void cmd_help() {
     say("  ble                  passive BLE scan 5 s: count and RSSI histogram only");
     say("  rs485 echo <b> <f>   echo mode on UART1, f = 8N1 or 8E1; any key exits");
     say("  rs485 tx <b> <f>     send 0x55 for 3 s, count self-heard bytes");
+    say("  modbus read <unit> <3|4> <addr> <count>");
+    say("                       one Modbus RTU read (FC03/FC04 only), 19200 8E1 on UART1");
+    say("  modbus poll <n> [ms] n FC04 reads of the protocol input block; any key stops");
     say("  arm, then arm YES    unlock relay, wdt test and rtc set commands");
     say("  relay <1-8>          (armed) that relay on 1 s, then off");
     say("  relay sweep          (armed) CH1..CH8, 1 s on, 1 s off; any key stops");
@@ -140,6 +143,10 @@ void handle(char *line) {
         cmd_ble();
     } else if (strncmp(line, "rs485 ", 6) == 0) {
         cmd_rs485(line + 6);
+    } else if (strcmp(line, "modbus") == 0) {
+        cmd_modbus("");
+    } else if (strncmp(line, "modbus ", 7) == 0) {
+        cmd_modbus(line + 7);
     } else if (strcmp(line, "arm") == 0) {
         s_arm_prompted = true;
         say("WARNING: nothing may be connected to the relay terminals, the board must be on "

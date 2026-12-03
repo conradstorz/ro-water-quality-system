@@ -134,3 +134,7 @@
 ## Main-controller board bring-up probe — 2026-12-01
 - Added `firmware/controller_bringup/`: a bench-only Arduino-ESP32 probe for the Waveshare ESP32-S3-ETH-8DI-8RO (pinned pioarduino 55.03.313). It records the relay expander state before any write at boot, plus chip, flash, PSRAM, straps, VDD_SPI eFuse, I2C, RTC, DI and BOOT readings. Commands drive the RGB LED, buzzer, SD card, W5500 Ethernet (DHCP only), passive Wi-Fi/BLE scans (counts and RSSI only) and RS485 echo/transmit. Relays require arming, switch one at a time and never follow inputs. The task watchdog is on, and `wdt test` shows whether a relay survives a watchdog reset. Built only; not yet run on the board.
 - `ro-tools bringup --board controller` (no reset; `--pre-erase` makes a full 16 MB backup of the shipped image) and `ro-tools rs485-echo` (adapter self-echo detection, ok/timeout/mismatch/short counts, round-trip times).
+
+## Controller probe: Modbus master test — 2026-12-02
+- `firmware/controller_bringup`: `modbus read <unit> <3|4> <addr> <count>` and `modbus poll <n> [period_ms]` make the probe a read-only Modbus RTU master at 19200 8E1 (FC03/FC04 only, constants from `ro_registers.hpp`). They report outcome counts, self-echo, reply gaps and timing. Frames end on the expected length, never on a gap. UART1 RX buffer raised to 1024 bytes. Built only; not yet run on the board.
+- `ro-tools sim --serial ... --stats SECONDS`: the PC end prints `rtu: requests= responses= bad_frames= echo_stripped= silent=` periodically and on exit. No protocol change.

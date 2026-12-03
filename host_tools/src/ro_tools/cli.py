@@ -42,7 +42,13 @@ from ro_tools.onewire_names import (
 from ro_tools.sim.bus import Bus
 from ro_tools.sim.presets import PRESETS, RO_SKID_PROFILE, TANK_PROFILE, NodeProfile, apply_preset
 from ro_tools.sim.register_bank import RegisterBank
-from ro_tools.sim.server import Responder, TcpSimServer, open_serial_port, serve_rtu_on
+from ro_tools.sim.server import (
+    Responder,
+    RtuStats,
+    TcpSimServer,
+    open_serial_port,
+    serve_rtu_on,
+)
 
 EXIT_OK = 0
 EXIT_FAIL = 1
@@ -131,6 +137,22 @@ def _positive_float(text: str) -> float:
     return value
 
 
+def _non_negative_float(text: str) -> float:
+    """Argparse type for a finite float greater than or equal to zero.
+
+    :param text: Argument text.
+    :returns: The parsed value.
+    :raises argparse.ArgumentTypeError: If not a finite number of at least zero.
+    """
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
+    if not value >= 0 or value == float("inf"):
+        raise argparse.ArgumentTypeError(f"must be a finite number of at least 0, got {text!r}")
+    return value
+
+
 def _positive_int(text: str) -> int:
     """Argparse type for a strictly positive integer.
 
@@ -173,6 +195,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="TYPE:ID[,...]",
         help="simulate several nodes, e.g. ro_skid:1,tank:2 (default: one full node, unit 1)",
+    )
+    p.add_argument(
+        "--stats",
+        type=_non_negative_float,
+        default=0.0,
+        metavar="SECONDS",
+        help="--serial only: print an 'rtu:' counter line every SECONDS (default 0 = off);"
+        " always printed once on exit",
     )
 
     p = sub.add_parser("read", help="read and print one snapshot")
@@ -378,6 +408,17 @@ def _build_multi_node(
     return bus, responders
 
 
+def _print_stats_every(stats: RtuStats, interval: float, stop: threading.Event) -> None:
+    """Print the RTU counter line every ``interval`` seconds until ``stop`` is set.
+
+    :param stats: Counters to report.
+    :param interval: Seconds between lines.
+    :param stop: Set to end the loop.
+    """
+    while not stop.wait(interval):
+        print(stats.summary(), flush=True)
+
+
 def _cmd_sim(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     """Run the simulator until interrupted.
 
@@ -385,6 +426,8 @@ def _cmd_sim(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     :param args: Parsed arguments.
     :returns: Exit status.
     """
+    if args.tcp is not None and args.stats > 0:
+        parser.error("--stats needs --serial (it counts RTU frames)")
     endpoint = _parse_tcp(parser, args.tcp) if args.tcp is not None else None
     multi = args.nodes is not None
     if multi:
@@ -422,19 +465,30 @@ def _cmd_sim(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         print(f"cannot open serial port {args.serial}: {exc}", file=sys.stderr)
         return EXIT_FAIL
     stop = threading.Event()
-    thread = threading.Thread(target=serve_rtu_on, args=(target, port, stop), daemon=True)
+    stats = RtuStats()
+    thread = threading.Thread(
+        target=serve_rtu_on, args=(target, port, stop), kwargs={"stats": stats}, daemon=True
+    )
+    reporter = threading.Thread(
+        target=_print_stats_every, args=(stats, args.stats, stop), daemon=True
+    )
     try:
         if not multi:
             apply_preset(responders[0], args.preset)
         print(f"SIMULATED VALUES ONLY - not equipment limits; preset={args.preset}", flush=True)
         thread.start()
+        if args.stats > 0:
+            reporter.start()
         logger.info("simulator serving RTU on {}", args.serial)
         return _commit_loop(responders, args.period, thread.is_alive, args.serial)
     finally:
         stop.set()
         if thread.is_alive():
             thread.join(timeout=2.0)
+        if reporter.is_alive():
+            reporter.join(timeout=2.0)
         port.close()
+        print(stats.summary(), flush=True)
 
 
 def _open_client(parser: argparse.ArgumentParser, args: argparse.Namespace) -> SensorNodeClient:

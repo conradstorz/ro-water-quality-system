@@ -42,6 +42,9 @@ void cmd_buzz();
 void cmd_sd(bool write_test);
 void cmd_rs485(const char *arg);
 
+/* probes_modbus.cpp: read-only Modbus RTU master test (FC03/FC04 only) on UART1 */
+void cmd_modbus(const char *arg);
+
 /* probes_radio.cpp: Ethernet, Wi-Fi, BLE (each only on command) */
 void cmd_eth();
 void cmd_eth_off();

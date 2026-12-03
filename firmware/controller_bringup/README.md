@@ -130,6 +130,8 @@ For interactive commands, use any terminal at 115200 on the native USB port (`pi
 | `ble` | passive BLE scan 5 s: advertiser count and RSSI histogram only; BLE off afterwards |
 | `rs485 echo <baud> <8N1\|8E1>` | echo mode on UART1 (see below); any key exits |
 | `rs485 tx <baud> <8N1\|8E1>` | send 0x55 for 3 s (watch the TX LED); reports bytes sent and self-heard bytes |
+| `modbus read <unit> <3\|4> <addr> <count>` | one Modbus RTU request at 19200 8E1 (FC03 or FC04 only; unit 1-247, count 1-125); prints the outcome, timing and register values (see below) |
+| `modbus poll <n> [period_ms]` | n FC04 requests for the sensor-node input block (100-199, unit 1), one every period (default 1000 ms, 50-60000); any key stops; prints counters |
 | `arm` | prints the warning: nothing connected to the relay terminals, USB-C power only, vendor firmware replaced. Then type `arm YES` |
 | `arm YES` | arms (only directly after `arm`) |
 | `relay <1-8>` | armed: output byte with only that bit set, read back, hold 1 s, write 0x00, read back |
@@ -172,6 +174,50 @@ uv run ro-tools rs485-echo --port COMy --baud 19200 --format 8E1 --frames 200
 
 Press a key on the probe console between points to leave echo mode and print the counters, then start the next point with the new settings.
 
+### Modbus master test
+
+`modbus read` and `modbus poll` make the probe a read-only Modbus RTU master at the project setting (19200 8E1, unit 1, `protocol/register_map.yaml`). They only ever send FC03 or FC04, so they need no arming. The PC end is the serial simulator, which answers as a sensor node with simulated values.
+
+Wiring is the same as the echo test: the PC's USB-RS485 adapter A to A, B to B, and nothing else on the bus.
+
+On the PC:
+
+```
+cd host_tools
+uv run ro-tools sim --serial COMy --stats 10
+```
+
+On the probe console:
+
+```
+modbus read 1 4 100 2
+modbus poll 100
+```
+
+`modbus read 1 4 100 2` should return `modbus.outcome=ok` and `modbus.regs=addr:100,values:0x0001,0x0004` (protocol 1.4). The `modbus poll` summary keys:
+
+| Key | Meaning |
+|---|---|
+| `modbus.requests`, `modbus.ok` | requests sent, valid replies |
+| `modbus.timeout` | no reply byte within 500 ms |
+| `modbus.short` | reply bytes stopped before the expected length |
+| `modbus.crc_error` | full-length reply with a bad CRC (also how a parity fault usually shows) |
+| `modbus.exception` | Modbus exception replies, with the last code |
+| `modbus.bad_reply` | valid CRC but wrong unit, function code or byte count |
+| `modbus.protocol_mismatch` | valid reply, but the protocol-major register is not 1 (wrong block or byte order) |
+| `modbus.self_echo` | replies that began with an exact copy of the request: the board hears its own transmit |
+| `modbus.stray_bytes`, `modbus.trailing_bytes` | bytes on the bus before a request, or within 3.5 characters after a complete reply |
+| `modbus.max_gap_us`, `modbus.gap_over_3t5` | the largest gap between reply bytes, and how many gaps exceeded 3.5 characters (about 2 ms) |
+| `modbus.turnaround_us`, `modbus.rtt_ms` | end of the request to the first reply byte; request start to reply end (min, max, mean) |
+| `modbus.uart_errors` | UART errors (parity, framing, overrun) |
+
+The simulator prints `rtu: requests=<n> responses=<n> bad_frames=<n> echo_stripped=<n> silent=<n>` every 10 s and on Ctrl-C. Its `requests` counts every request since the simulator started (the `modbus read` above included), so during a `modbus poll <n>` it should rise by exactly `modbus.requests`. If it rises by less, requests are being lost on the way to the PC. `bad_frames` counts requests that arrived with a bad CRC.
+
+What it cannot show:
+- **Bus-release speed.** The PC needs about 20 ms to reply (the simulator's 20 ms idle detector plus USB latency), so `turnaround_us` measures the PC, not the board. Whether the auto-direction transceiver lets go of the bus fast enough for a slave that replies in about 2 ms is tested later, controller to sensor node.
+- **Gaps from the adapter.** A USB adapter often sends a long reply in USB-sized chunks, so `gap_over_3t5` above 0 here is expected. The probe never ends a frame on a gap; it waits for the expected length. The real sensor node should show no gaps.
+- **A partial self-echo.** Echo stripping needs all 8 request bytes. If the board hears only part of its own transmission (for example the first byte lost while the transceiver turns round), nothing is stripped, the leftover bytes shift the reply, and the run shows `crc_error` or `bad_reply` with `self_echo=0`. That is not a parity or CRC fault. Compare `rs485 tx` (`rs485.self_heard_bytes`) to tell them apart.
+
 ## What each probe answers
 
 | Section (keys) | Evidence | Question |
@@ -196,6 +242,7 @@ Press a key on the probe console between points to leave echo mode and print the
 | `eth.*` (opt-in) | MAC, link, speed, duplex, DHCP IP | W5500 wiring including RST on GPIO39 |
 | `wifi.*`, `ble.*` (opt-in) | counts, RSSI, channel | external antenna (SMA) connected and working |
 | `rs485.*` (opt-in) | echo counters, self-heard bytes, UART errors | RS485 at 9600 8N1 and 19200 8E1; auto direction; does the board hear itself? |
+| `modbus.*` (opt-in) | outcome counters, self-echo, reply gaps, timing | Modbus RTU framing, CRC and 8E1 parity at 19200 through the auto-direction transceiver; does the board hear itself? (turnaround is the PC's; bus-release speed is tested against the sensor node) |
 | `relay.*`, `wdt.test*` (opt-in) | status and read-back of every write | relay CHn = bit n-1; relay state after reset |
 
 ### Not covered (printed as `report.not_covered`)

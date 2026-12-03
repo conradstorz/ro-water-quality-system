@@ -16,7 +16,13 @@ from ro_tools.sim import frames
 from ro_tools.sim.bus import Bus
 from ro_tools.sim.presets import NAMED_ENTRIES, NAMED_REVISION, PRESETS, apply_preset
 from ro_tools.sim.register_bank import RegisterBank
-from ro_tools.sim.server import Responder, TcpSimServer, open_serial_port, serve_rtu_on
+from ro_tools.sim.server import (
+    Responder,
+    RtuStats,
+    TcpSimServer,
+    open_serial_port,
+    serve_rtu_on,
+)
 
 READ_BLOCK = struct.pack(">BHH", 4, 100, reg.INPUT_COUNT)
 
@@ -455,6 +461,86 @@ def test_serial_server_wrong_unit_then_addressed_gives_one_response(responder):
     finally:
         stop.set()
         t.join(2)
+
+
+# --- RtuStats (PC-end evidence for the controller probe's Modbus master test) ---------
+
+
+def _run_serial_with_stats(responder: Responder, port: FakeSerial):
+    stats = RtuStats()
+    stop = threading.Event()
+    t = threading.Thread(
+        target=serve_rtu_on, args=(responder, port, stop), kwargs={"stats": stats}, daemon=True
+    )
+    t.start()
+    return stats, stop, t
+
+
+def test_rtu_stats_good_request(responder):
+    port = FakeSerial()
+    stats, stop, t = _run_serial_with_stats(responder, port)
+    try:
+        port.feed(frames.build_rtu(reg.UNIT_ID, READ_BLOCK))
+        assert _wait_for(lambda: stats.responses_sent == 1)
+        assert stats == RtuStats(bursts=1, frames_dispatched=1, responses_sent=1)
+    finally:
+        stop.set()
+        t.join(2)
+
+
+def test_rtu_stats_bad_crc_frame(responder):
+    port = FakeSerial()
+    stats, stop, t = _run_serial_with_stats(responder, port)
+    try:
+        bad = bytearray(frames.build_rtu(reg.UNIT_ID, READ_BLOCK))
+        bad[-1] ^= 0xFF
+        port.feed(bytes(bad))
+        assert _wait_for(lambda: stats.bad_frames == 1)
+        assert stats == RtuStats(bursts=1, bad_frames=1)
+        assert not port.tx
+    finally:
+        stop.set()
+        t.join(2)
+
+
+def test_rtu_stats_echoed_burst(responder):
+    port = EchoSerial()
+    stats, stop, t = _run_serial_with_stats(responder, port)
+    try:
+        port.feed(frames.build_rtu(reg.UNIT_ID, READ_BLOCK))
+        assert _wait_for(lambda: stats.echo_stripped_bursts == 1)
+        time.sleep(0.1)
+        assert stats == RtuStats(
+            bursts=2, frames_dispatched=1, echo_stripped_bursts=1, responses_sent=1
+        )
+    finally:
+        stop.set()
+        t.join(2)
+
+
+def test_rtu_stats_other_unit_is_silent(responder):
+    port = FakeSerial()
+    stats, stop, t = _run_serial_with_stats(responder, port)
+    try:
+        port.feed(frames.build_rtu(7, READ_BLOCK))
+        assert _wait_for(lambda: stats.silent == 1)
+        assert stats == RtuStats(bursts=1, frames_dispatched=1, silent=1)
+        assert not port.tx
+    finally:
+        stop.set()
+        t.join(2)
+
+
+def test_rtu_stats_summary_format():
+    stats = RtuStats(
+        bursts=9,
+        frames_dispatched=5,
+        bad_frames=1,
+        echo_stripped_bursts=2,
+        responses_sent=4,
+        silent=3,
+    )
+    assert stats.summary() == "rtu: requests=5 responses=4 bad_frames=1 echo_stripped=2 silent=3"
 
 
 # --- Protocol 1.4 1-Wire name table over the wire ------------------------------------
