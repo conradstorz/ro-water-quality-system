@@ -1,8 +1,9 @@
 """Capture and parse the bring-up probe output.
 
 Two boards: the sensor node (``firmware/bringup``, CH343 "COM" port) and the
-main-controller board (``firmware/controller_bringup``, native USB CDC). Both probes
-print the same ``PROBE <section>.<key>=<value>`` grammar.
+archived Waveshare main-controller board
+(``archive/waveshare-esp32-s3-eth-8di-8ro/firmware/controller_bringup``,
+native USB CDC). Both probes print the same ``PROBE <section>.<key>=<value>`` grammar.
 
 Two modes:
 
@@ -86,7 +87,8 @@ PRE_ERASE_PLAN: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("espefuse", "summary", ()),
 )
 
-#: Main-controller module flash size (ESP32-S3-WROOM-1U-N16R8, vendor data).
+#: Archived Waveshare controller module flash size (ESP32-S3-WROOM-1U-N16R8, vendor data).
+#: The pre-erase plan below is ESP32-S3 only; it cannot back up the HKL-EA8 (ADR-0014).
 CONTROLLER_FLASH_SIZE = 0x1000000
 #: Subprocess timeout for ordinary commands, in seconds.
 COMMAND_TIMEOUT_S = 120.0

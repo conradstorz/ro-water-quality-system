@@ -1,4 +1,6 @@
-"""RS485 echo test against the main-controller bring-up probe (``firmware/controller_bringup``).
+"""RS485 echo test against the archived Waveshare controller probe.
+
+Probe source: ``archive/waveshare-esp32-s3-eth-8di-8ro/firmware/controller_bringup``.
 
 The probe, in ``rs485 echo <baud> <fmt>`` mode, sends every received chunk back
 unchanged after 5 ms of line idle. This module sends frames of random length

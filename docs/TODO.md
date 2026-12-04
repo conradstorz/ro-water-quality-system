@@ -51,7 +51,7 @@ To define:
 Added 2026-11-23. Replace every hardware TBD with a specific part, value or measured figure. Record the decisions in ADRs like ADR-0010 (circuit, parts list, arithmetic checked by a test), and update the specs listed under each item. AGENTS.md rule 5 still applies: owner facts and datasheets, never guesses.
 
 ### Owner to supply (model number, listing link, or "not chosen yet")
-- [ ] **Main controller:** confirm the Waveshare ESP32-S3-ETH-8DI-8RO (Amazon B0FBKH9YPM) and its manual. Then size fuse F1 (`hardware/main-controller/HARDWARE_SPEC.md`, `WIRING.md`).
+- [ ] **Main controller:** board is the Hankerila HKL-EA8 (owner, 2026-12-03; ADR-0014); the Waveshare ESP32-S3-ETH-8DI-8RO is archived. Vendor document and schematic are in `hardware/main-controller/reference/`. Still to do: size fuse F1 (`hardware/main-controller/HARDWARE_SPEC.md`, `WIRING.md`); the supply input range is not published.
 - [ ] **Sensor-node ESP32-S3 board**, if one is already owned (`hardware/sensor-node/HARDWARE_SPEC.md`).
 - [ ] **Flow meters (permeate, concentrate):** pulse output type and voltage, K-factor, and whether temperature is built in and how it is read (Modbus spec temperature rows).
   - 2026-11-30: owner's meter is a CF-B7 (`hardware/plumbing/FLOW_METER_CF-B7.md`): G1/2 BSPP ends (**not NPT**), F = 11 × Q (660 pulses/L nominal), 5-15 V, supplied at 12 V from a separate carrier buck (U8 part TBD, ADR-0012), built-in NTC. Still open: output type, NTC values, wire colours, whether both positions use it, calibration.
@@ -79,6 +79,16 @@ Designed 2026-11-23 in `docs/decisions/ADR-0012-sensor-node-carrier.md` (Propose
 ### Bench measurements (Stage D)
 - [ ] Maximum trunk length, voltage drop, per-node current.
 - [ ] Idle-bus bias check; whether the controller board already biases RS485.
+- [ ] **Main controller (HKL-EA8, ADR-0014), before any load is connected:**
+  - meter check that all relays are open at power-up with `DL` held (observed 2026-12-03: no relay acts, LOW = energized);
+  - relay state during reset and with firmware hung; U74/U75 marking (optional);
+  - each relay releases on power loss;
+  - I2C and 1-Wire idle voltages;
+  - R71 termination and R69/R70 bias;
+  - X1-X8 input thresholds;
+  - CH340 auto-reset;
+  - back up the shipped firmware before erasing it (`hardware/main-controller/reference/README.md`, "Still open").
+- [ ] **HKL-EA8 backup and bring-up tooling:** `ro-tools bringup --pre-erase` is ESP32-S3 only. Add a read-only backup plan for chip `esp32` (16 MB measured, CH340 port) and a bring-up probe for this board (ADR-0014).
 - [ ] 1-Wire maximum cable length and device count.
 - [ ] Sensor-node ESP32-S3 board (ADR-0012, Stage D list): what drives the three discrete LEDs; whether 5Vin passes through an SL diode; SL diode orientation (USB back-feed); IN-OUT and USB-OTG jumpers open; 1117 temperature and actual dropout; 3V3 oscillation; USB plus trunk coexistence. (Genuine N16R8 and CH343 bridge closed 2026-11-25 by esptool; RGB LED on GPIO48 closed 2026-11-25 by the factory firmware review.) Owner facts: EC modules, LCD module and any 5 V flow meter must accept 5.40 V.
 - [ ] Finish the bring-up probe on the sensor-node board (`firmware/bringup/README.md`). The report, PSRAM test, eFuse, 32 kHz crystal and BOOT = GPIO0 were recorded in ADR-0012 on 2026-11-25. Still to do: watch the discrete LEDs during `sweep`, the RST button, the header `walk`, the `bringup_wifi` antenna scan, and native USB under the probe. Separately, find whether QIO works with flash vendor 0x1C.

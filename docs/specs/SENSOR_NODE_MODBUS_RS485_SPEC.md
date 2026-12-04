@@ -2,7 +2,7 @@
 **Specification:** SNS-MODBUS-001 · **Revision:** 0.1 · **Date:** 2026-11-10 · **Status:** implementation baseline, hardware TBD
 
 ## 1. Purpose and boundary
-A dedicated ESP32 sensor node acquires water quality, flow, temperature, pressure, and atmospheric tank weight measurements. It exposes a **read-only measurement interface** and a narrowly controlled calibration/configuration interface via Modbus RTU over two-wire half-duplex RS485. It never controls a pump, concentrate flush valve, or permeate diversion valve. The main industrial ESP32-S3 remains the sole software decision-maker.
+A dedicated ESP32 sensor node acquires water quality, flow, temperature, pressure, and atmospheric tank weight measurements. It exposes a **read-only measurement interface** and a narrowly controlled calibration/configuration interface via Modbus RTU over two-wire half-duplex RS485. It never controls a pump, concentrate flush valve, or permeate diversion valve. The main industrial ESP32 controller (ADR-0014) remains the sole software decision-maker.
 
 Independent hardwired high-pressure, high-level, and distribution-pump low-water protection remain outside the Modbus dependency chain.
 

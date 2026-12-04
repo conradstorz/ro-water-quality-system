@@ -138,3 +138,23 @@
 ## Controller probe: Modbus master test — 2026-12-02
 - `firmware/controller_bringup`: `modbus read <unit> <3|4> <addr> <count>` and `modbus poll <n> [period_ms]` make the probe a read-only Modbus RTU master at 19200 8E1 (FC03/FC04 only, constants from `ro_registers.hpp`). They report outcome counts, self-echo, reply gaps and timing. Frames end on the expected length, never on a gap. UART1 RX buffer raised to 1024 bytes. Built only; not yet run on the board.
 - `ro-tools sim --serial ... --stats SECONDS`: the PC end prints `rtu: requests= responses= bad_frames= echo_stripped= silent=` periodically and on exit. No protocol change.
+
+## Main controller is the Hankerila HKL-EA8 — 2026-12-03
+- **Bench finding:** the board on the bench identified (esptool, read-only) as an ESP32-D0WD-V3 behind a CH340, not the Waveshare ESP32-S3. The owner identified it as a Hankerila HKL-EA8 and chose it as the main controller (ADR-0014, accepted). Nothing was erased or flashed.
+- **Archived:** the Waveshare spec, wiring, vendor reference, controller bring-up probe and its two plans are in `archive/waveshare-esp32-s3-eth-8di-8ro/`, with a restore guide. The ESP32-S3 datasheets moved to `hardware/sensor-node/datasheets/`; ADR-0010 and ADR-0012 paths updated.
+- **New docs:** `hardware/main-controller/` has a new HARDWARE_SPEC, WIRING and `reference/README.md`. The reference README covers:
+  - the vendor product document, schematic V3.0.02 and demo code (stored);
+  - the ESPHome page and chip datasheets;
+  - the pin map and I2C devices;
+  - the owner's observations: jumper H2 HMI/1-Wire, HMI port, 5 V and 12 V I2C ports, DL/RES buttons, no USB power path;
+  - safety findings.
+- **Safety:** relay polarity is unknown. Vendor sources disagree, and the PCF8574 powers up HIGH, so the relays may all energize at power-up. Relays hold their state through an ESP32 reset or hang. RS485 is not isolated and has fixed 120 ohm termination. Bench checks are listed in `docs/TODO.md`.
+- **Relay polarity observed** (owner, same day): with `DL` held at power-up no relay acts. So the PCF8574's power-on HIGH is de-energized, the relay port byte is active-low (`0xFF` = all off), and the relays start off. The vendor ESPHome YAML has relay polarity backwards. Meter confirmation is still a TODO.
+- **Amended:**
+  - ADR-0001: the controller is not an ESP32-S3.
+  - ADR-0007: board change, PCF8574 init and watchdog notes.
+  - ADR-0013: supply is DC 12 or 24 V, not 7-36 V.
+  - README, implementation brief, Modbus spec wording, power plan and TODO also updated.
+  - Dated design specs and plans are left as history.
+- **Host tools:** no behavior change. Help text, docstrings and README now say `--board controller`, its ESP32-S3 pre-erase backup and `rs485-echo` target the archived Waveshare probe. The probe policy test follows the probe to the archive. An HKL-EA8 backup path is a TODO.
+

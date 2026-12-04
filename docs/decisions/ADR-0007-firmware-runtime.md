@@ -37,4 +37,15 @@
 - **Layout:** the ESP32 adapters and `setup()`/`loop()` are in `firmware/sensor_node/src/esp32/` (`main.cpp`, `ro_esp32_hal.*`). This extends the departure from section 9 of the Modbus spec noted above: there is no `drivers/rs485`.
 - **Flash mode:** `board_build.flash_mode = dio`, although ADR-0012 section 1 says project firmware uses the quad mode set in eFuse. The eFuse reports the flash interface as quad (4 data lines, not octal; eFuse `FLASH_TYPE`, `logs/bringup-preerase-20261125-111016.log`, not committed); DIO uses two of them for data. The reason is the one in `firmware/bringup/README.md`: ESP-IDF 5.5.3's QIO-enable table has no entry for the flash vendor 0x1C, so QIO would make the bootloader write the status register of an unknown part. Whether the same holds for the ESP-IDF 5.5.6 bootloader used here is unverified. QIO with this part is an open item (`docs/TODO.md`).
 
+**Amendment (2026-12-03, ADR-0014): main controller board changed**
+- **New board:** the main controller is the Hankerila HKL-EA8, a classic ESP32 (ESP32-D0WD-V3 on an ESP32-WROOM-32E, CH340 USB-serial), not the Waveshare ESP32-S3-ETH-8DI-8RO.
+  - The rationale's first bullet and the 2026-11-27 amendment describe the Waveshare board and are kept as history.
+  - The Waveshare reference and the controller bring-up probe are in `archive/waveshare-esp32-s3-eth-8di-8ro/`.
+- **The decision itself is unchanged:** C++ on Arduino-ESP32 >= 3.0 with PlatformIO, on the same pinned pioarduino platform.
+  - The HKL-EA8 vendor documents Arduino (core 2.0.17, board NodeMCU-32S) and ESPHome; neither version is adopted.
+  - The controller build will target a classic ESP32; the board definition is TBD and nothing has been built for it yet.
+- **Relay init order:** "write the output register to all-off before enabling the pins as outputs" does not map onto this board. A PCF8574 has no direction or output-enable register: writing the port byte is the only control, and its pins power up HIGH.
+  - Relay polarity, observed 2026-12-03: a PCF8574 LOW energizes a relay, so the port byte is active-low, power-up (`0xFF`) is all-off, and firmware writes `0xFF` for all-off (`hardware/main-controller/reference/README.md`, safety finding 1).
+- **Watchdog:** the task-watchdog consequence still applies. A watchdog reset does not reset the PCF8574, so firmware must write the relay port to all-off (`0xFF`) as its first I2C action after every boot.
+
 **TBD (do not guess):** ADC library for the sensor node (ADS1115 or better); how to persist calibration with version + CRC (NVS versus a flash partition); whether to adopt ESP-IDF directly if the Arduino layer blocks a requirement.

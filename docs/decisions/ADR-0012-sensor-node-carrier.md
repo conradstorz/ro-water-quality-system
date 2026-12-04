@@ -9,7 +9,7 @@
 
 The board is the owner's part, not provisional. Because it is a clone, every board-level fact below comes from the owner's photos or is a Stage D bench item; only the chip-level facts are cited from Espressif documents. The GPIO map also avoids the octal-PSRAM pins, so a later swap to another R8 board keeps working. Everything here is monitoring hardware: no carrier circuit drives a pump or valve, and the hardwired protections stay independent (AGENTS.md rules 3 and 4).
 
-Datasheets are in `hardware/sensor-node/datasheets/` unless a path says otherwise. The owner's board photos are in `hardware/sensor-node/reference/`. The ESP32-S3 documents are in `hardware/main-controller/reference/datasheets/`:
+Datasheets are in `hardware/sensor-node/datasheets/` unless a path says otherwise. The owner's board photos are in `hardware/sensor-node/reference/`. The ESP32-S3 documents are in `hardware/sensor-node/datasheets/` as well (moved there from `hardware/main-controller/reference/datasheets/` on 2026-12-03, ADR-0014):
 - "WROOM-1 DS": the ESP32-S3-WROOM-1/1U datasheet v1.2;
 - "S3 DS": the ESP32-S3 series datasheet v1.6;
 - "S3 TRM": the technical reference manual v1.2.

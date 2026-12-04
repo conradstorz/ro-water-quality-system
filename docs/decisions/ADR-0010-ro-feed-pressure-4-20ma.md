@@ -26,7 +26,7 @@ R_sense top -> 10 kohm -> GPIO1 (ADC1_CH0); 100 nF GPIO1-GND; BAT54S dual Schott
 
 ## Derived (arithmetic, not measured)
 - Full scale 16 bar × 14.5038 = 232.1 psi; `ro_feed_pressure_psi_x10` (u16, max 6553.5 psi) holds it as 2321. psi = (I_mA − 4) / 16 × 232.1.
-- 4 mA = 0.40 V, 20 mA = 2.00 V, 20.5 mA = 2.05 V, current limit ≈ 2.9 V. ESP32-S3 ADC effective range at ATTEN3 is 0-2900 mV (`hardware/main-controller/reference/datasheets/Esp32-s3_datasheet_en.pdf`, Table 4-5): the measuring range sits well inside it and the shorted case saturates it.
+- 4 mA = 0.40 V, 20 mA = 2.00 V, 20.5 mA = 2.05 V, current limit ≈ 2.9 V. ESP32-S3 ADC effective range at ATTEN3 is 0-2900 mV (`hardware/sensor-node/datasheets/Esp32-s3_datasheet_en.pdf`, Table 4-5; moved from `hardware/main-controller/reference/datasheets/` on 2026-12-03, ADR-0014): the measuring range sits well inside it and the shorted case saturates it.
 - Resolution about 0.10 psi per count (2900 mV / 4096 ≈ 0.71 mV; 1.60 V / 232.1 psi ≈ 6.9 mV/psi). Datasheet INL ±8 LSB; accuracy comes from calibration.
 - Transmitter voltage at 20 mA: 24 − ~3 (LM317 dropout) − ~0.2 (PTC) − 2.0 (R_sense) ≈ 18.8 V. Published LFT2000 supply ranges (8-36 VDC listing, 10-30 VDC family catalog) both include it, so the unknown exact range does not affect the design. A 12 V loop was rejected because it would leave about 7 V.
 

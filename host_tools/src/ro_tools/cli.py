@@ -236,13 +236,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "bringup",
-        help="capture a bring-up probe report (firmware/bringup or firmware/controller_bringup)",
+        help="capture a bring-up probe report (firmware/bringup, or the archived Waveshare controller probe)",
     )
     p.add_argument(
         "--board",
         choices=("sensor-node", "controller"),
         default="sensor-node",
-        help="sensor-node (default, firmware/bringup) or controller (firmware/controller_bringup)",
+        help="sensor-node (default, firmware/bringup) or controller (archived Waveshare ESP32-S3 probe)",
     )
     p.add_argument(
         "--port",
@@ -267,7 +267,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "rs485-echo",
-        help="RS485 echo test against the controller probe in 'rs485 echo' mode",
+        help="RS485 echo test against the archived Waveshare controller probe in 'rs485 echo' mode",
     )
     p.add_argument("--port", required=True, metavar="DEVICE", help="USB-RS485 adapter, e.g. COM8")
     p.add_argument("--baud", required=True, type=_positive_int, metavar="B")
