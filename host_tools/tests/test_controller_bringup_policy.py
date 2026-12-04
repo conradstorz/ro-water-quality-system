@@ -1,4 +1,4 @@
-"""Main-controller bring-up probe (``firmware/controller_bringup``): pin policy and README.
+"""Archived Waveshare controller bring-up probe (``archive/waveshare-esp32-s3-eth-8di-8ro/firmware/controller_bringup``): pin policy and README.
 
 Only ``pin_policy.cpp`` / ``pin_policy.h`` may drive GPIO (plan: "Pin policy"). The
 README must name the RS485 echo test points from the shared contract.
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-FIRMWARE = REPO / "firmware" / "controller_bringup"
+FIRMWARE = REPO / "archive" / "waveshare-esp32-s3-eth-8di-8ro" / "firmware" / "controller_bringup"
 SRC = FIRMWARE / "src"
 
 #: Files allowed to configure or drive GPIO.

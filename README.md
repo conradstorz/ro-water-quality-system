@@ -3,7 +3,7 @@
 Git-ready project scaffold for a well-water reverse-osmosis system supplying two ice makers and a drinking-water faucet.
 
 ## Architecture
-- **Main controller:** industrial 8-relay ESP32-S3, RO pump/valves/safety supervision, Ethernet/Home Assistant integration.
+- **Main controller:** industrial 8-relay ESP32 board (Hankerila HKL-EA8, classic ESP32; ADR-0014, `hardware/main-controller/`), RO pump/valves/safety supervision, Ethernet/Home Assistant integration.
 - **Sensor node:** separate ESP32, analog and digital acquisition, RS485 Modbus RTU **server**, no authority to actuate pumps/valves.
 - **Independent protection:** motor-rated contactor, hardwired high-pressure/high-tank-level interlocks, mechanical pressure relief; distribution pump independently controlled by pressure switch and low-water cutoff.
 

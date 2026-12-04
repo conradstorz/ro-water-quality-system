@@ -1,2 +1,2 @@
-# Main industrial ESP32-S3 firmware
-Implementation placeholder. Modbus RTU client, sensor validity/freshness checks, RO state machine, relay drivers, and safety monitoring. Start with simulated sensor node and dummy output loads. Industrial board SDK/runtime to be confirmed from its documentation.
+# Main controller firmware (Hankerila HKL-EA8, classic ESP32)
+Implementation placeholder. Modbus RTU client, sensor validity/freshness checks, RO state machine, relay drivers, and safety monitoring. Start with simulated sensor node and dummy output loads. Runtime: ADR-0007. Board: ADR-0014 and `hardware/main-controller/reference/README.md`. Relays and inputs are on PCF8574 I2C expanders. The relay port byte is active-low (observed 2026-12-03): `0xFF` is all-off and is the power-up state; `0x00` would energize all eight (reference README, safety finding 1).

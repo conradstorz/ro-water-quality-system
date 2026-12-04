@@ -24,7 +24,7 @@ trunk +24V -- F1 MF-R065 -- D1 MBRS3100 -- 24V_PROT -- node loads (ADR-0012, sec
 
 ## Controller end
 - **With its own supply:** the controller end uses the same injection circuit (fuse, reverse block, OR-ing diode) onto the trunk.
-- **Without a supply:** the controller is powered from the trunk +24 V. It accepts 7-36 V (`hardware/main-controller/WIRING.md`).
+- **Without a supply:** the controller is powered from the trunk +24 V. It accepts DC 12 V or 24 V (Hankerila HKL-EA8, ADR-0014; `hardware/main-controller/WIRING.md`). The 7-36 V written here before applied to the archived Waveshare board.
 - The controller board has no such circuit of its own, so a small trunk interface at the controller end is needed. Its form is open.
 
 ## Rationale

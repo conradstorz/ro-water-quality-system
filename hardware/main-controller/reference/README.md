@@ -1,129 +1,251 @@
-# Main controller reference: Waveshare ESP32-S3-ETH-8DI-8RO
+# Main controller reference: Hankerila HKL-EA8
 
-Vendor documentation and files for the main controller board, gathered 2026-11-12.
-The box label reads `ESP32-S3-ETH-8DI-8RO` (see `../box-label-ESP32-S3-ETH-8DI-8RO.jpg`):
-the common-Ethernet (non-PoE), RS485 variant. Nothing else shipped in the box.
+Vendor and community documentation for the main controller board, gathered 2026-12-03, plus the owner's observations and the first bench results. The board was selected in ADR-0014. The previous candidate, the Waveshare ESP32-S3-ETH-8DI-8RO, is archived in `archive/waveshare-esp32-s3-eth-8di-8ro/`.
 
-Everything here is vendor or community information. **None of it has been verified on
-the bench.** Items marked *unverified* must be confirmed before wiring field devices
-(see AGENTS.md rules 3 and 5).
+**Almost nothing here is verified on the bench.** Each fact carries its source. Confirm every item marked *unverified* before wiring field devices (AGENTS.md rules 3 and 5).
+
+Source key:
+
+| Key | Source |
+|---|---|
+| **V** | Vendor product introduction document (`HKL-EA8-product-introduction.pdf`) |
+| **S** | Vendor schematic `SCH_HKL-EA8-V3.0.02.pdf` (dated 2025-11-08). It states that it "conceals the design of the power circuit and the USB download interface". |
+| **D** | Vendor demo code (`Hankerila-EA8-demo-code.zip`) |
+| **E** | ESPHome community device page (`esphome-device-page.html`) |
+| **O** | Owner observation of the owner's board, 2026-12-03 |
+| **B** | Bench measurement with esptool 5.7.0, 2026-12-03 |
 
 ## Sources
 
 | Source | URL |
 |---|---|
-| Waveshare wiki (primary manual) | https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO |
-| Waveshare wiki, PoE variant | https://www.waveshare.com/wiki/ESP32-S3-POE-ETH-8DI-8RO |
-| Waveshare wiki, CAN variant (`-C`) | https://www.waveshare.com/wiki/ESP32-S3-ETH-8DI-8RO-C |
-| ESPHome community config | https://devices.esphome.io/devices/Waveshare-ESP32-S3-ETH-8DI-8RO |
+| Vendor repository (README, product document, demo zip with schematic). Commit `f925c7510eed`, 2025-11-08. | https://github.com/hankerila-MA/HKL-EA8 |
+| Product introduction document, as hosted by the vendor's AliExpress store | https://ae01.alicdn.com/kf/Ae620593ec94549f19bfa5e83a9f93654S.pdf |
+| ESPHome community config | https://devices.esphome.io/devices/hankerila-ea8/ |
+
+The KinCony KC868-A8 uses the same LAN8720 pins and PCF8574 relay address (ESPHome page `kincony-kc868-a8`), so it may share a design ancestor. Nothing from it is used here.
 
 ## Files in this folder
 
 | File | What it is |
 |---|---|
-| `waveshare-wiki-ESP32-S3-ETH-8DI-8RO.html` | Saved copy of the wiki page (text only; images are in `images/`) |
-| `esphome-device-page.html` | Saved copy of the ESPHome device page, including its YAML config |
-| `ESP32-S3-POE-ETH-8DI-8RO-Demo.zip` | Waveshare demo package: four Arduino examples, bundled libraries, factory test firmware `Firmware/ESP32-S3-POE-ETH-8DI-8RO.bin`. SHA-256 starts `15dc5f074ca22455`. Kept zipped. |
-| `datasheets/Esp32-s3_datasheet_en.pdf` | ESP32-S3 chip datasheet |
-| `datasheets/Esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf` | ESP32-S3-WROOM-1/1U module datasheet |
-| `datasheets/Esp32-s3_technical_reference_manual_en.pdf` | ESP32-S3 technical reference manual (14.5 MB) |
-| `images/ESP32-S3-ETH-8DI-8RO-details-inter.jpg`, `-inter-1.jpg` | Onboard resources and interface call-outs |
-| `images/ESP32-S3-ETH-8DI-8RO-details-size-1.jpg` | Outline dimensions |
-| `images/ESP32-S3-ETH-8DI-8RO-logic-EN1.jpg`, `-logic-1.png` | Vendor "implementation logic" block diagrams |
-| `images/ESP32-S3-16MB-OPI-Parameters.png` | Arduino IDE board settings screenshot |
-| other `images/*` | Product photos |
+| `HKL-EA8-product-introduction.pdf` | Vendor product document (14 pages), downloaded from the AliExpress CDN URL above. SHA-256 starts `bada25cb3b0ce056`. The vendor repository holds a different file of the same title (SHA-256 starts `773e345b1f2232db`), which is not stored here. |
+| `SCH_HKL-EA8-V3.0.02.pdf` | Vendor schematic, extracted from the demo zip. SHA-256 starts `35e45211545f4132`. |
+| `Hankerila-EA8-demo-code.zip` | Vendor demo package as downloaded: Arduino sketches, an ESPHome YAML (`0.esphome/Hankerila-EA8.yaml`), the schematic, screenshots and an ESPHome install video. SHA-256 starts `3b8ed7794fb8fb18`. Kept zipped. Reference only; vendor code must not ship (ADR-0007). |
+| `esphome-device-page.html` | Saved copy of the ESPHome device page. SHA-256 starts `87130956307bcf2a`. |
+| `datasheets/esp32_datasheet_en.pdf` | Espressif ESP32 chip datasheet |
+| `datasheets/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf` | Espressif ESP32-WROOM-32E/32UE module datasheet |
+| `datasheets/Microchip_LAN8720A.pdf` | Ethernet PHY datasheet |
+| `datasheets/Microchip_MCP4725.pdf` | DAC datasheet |
 
-| `waveshare-wiki-Flash_Firmware_Flashing_and_Erasing.html` | Saved copy of Waveshare's flashing/erasing guide (text only) |
-| `tools/flash_download_tool.zip` | Espressif Flash Download Tool for Windows (26 MB), from https://dl.espressif.com/public/flash_download_tool.zip. SHA-256 starts `c1fbf280aa04cd8f`. |
-| `tools/SSCOM5.13.1_For_ESP32_S3_Relay_6CH.zip` | SSCOM Windows serial terminal as linked from the wiki. SHA-256 starts `6a5139c19050b432`. |
-| `tools/CH34XSER_MAC.7z` | CH34x USB-serial driver for macOS as linked from the wiki. SHA-256 starts `c041275b27906b6b`. |
+The PCF8574 and ADS1115 datasheets are already in `hardware/sensor-node/datasheets/` (`TI_PCF8574_SCPS068K.pdf`, `TI_ADS1115_SBAS444E.pdf`).
 
-The `tools/` archives contain third-party executables, stored as downloaded and never
-run or scanned here.
+## Identity and bench results
 
-Not downloadable as files: the "ESP32_Arduino offline package" (a Google Drive folder,
-https://drive.google.com/drive/folders/1Pcs_A4FKWvdSHnz9lEBYqOpr-noTMbIv) and nRF Connect
-(a phone app). Waveshare publishes **no schematic** for this board on the wiki.
-
-## Specifications (wiki)
-
-| Item | Value |
-|---|---|
-| Module | ESP32-S3-WROOM-1U-N16R8 per ESPHome page (16 MB flash, 8 MB PSRAM); external antenna, SMA female |
-| Supply | 7–36 V DC on screw terminal, or 5 V / 1 A on USB-C |
-| Relays | 8 channels, 1NO + 1NC each, contact rating ≤10 A 250 V AC or ≤10 A 30 V DC, optocoupler isolated |
-| Digital inputs | 8 channels, "bidirectional optocoupler isolation" |
-| RS485 | Isolated, 120 Ω termination enabled by jumper cap, TX/RX indicator LEDs |
-| Ethernet | W5500, 10/100 Mbps over SPI |
-| Other | PCF85063ATL RTC with battery header, TF card slot, buzzer, WS2812 RGB LED, BOOT and RESET buttons, pin header |
-| Enclosure | DIN-rail ABS, 90 × 175 mm |
-
-## Pin map
-
-From the wiki interface tables, cross-checked against the demo source headers
-(`Arduino/examples/MAIN_ALL/*.h` in the zip). Both agree except where noted.
-
-| Function | Pin | Notes |
+| Item | Value | Source |
 |---|---|---|
-| Relay CH1–CH8 | TCA9554PWR EXIO1–EXIO8 | I2C expander at address `0x20`; not direct GPIO |
-| I2C bus | SCL GPIO41, SDA GPIO42 | Shared by expander and RTC (demo `I2C_Driver.h`) |
-| RTC interrupt | GPIO40 | PCF85063ATL |
-| Digital input DI1–DI8 | GPIO4–GPIO11 | Demo uses `INPUT_PULLUP`; ESPHome config marks inputs inverted (active low at the MCU) |
-| RS485 | TX GPIO17, RX GPIO18 | UART1. No DE/RE pin is listed anywhere, which implies automatic direction control (*unverified*) |
-| W5500 | INT GPIO12, MOSI GPIO13, MISO GPIO14, SCLK GPIO15, CS GPIO16 | Demo also defines RST GPIO39 (not in the wiki table) |
-| TF card | CLK GPIO48, CMD/MOSI GPIO47, D0/MISO GPIO45 | CS, D1, D2 not connected |
-| RGB LED | GPIO38 | WS2812 |
-| Buzzer | GPIO46 | |
-| BOOT button | GPIO0 | |
+| Board | Hankerila HKL-EA8 | O |
+| Module | Espressif ESP32-WROOM-32E. The owner read the marking as "esp32-wroom-32exx0h28"; the suffix is not decoded here. | O |
+| Chip | ESP32-D0WD-V3, revision v3.0, 40 MHz crystal | B |
+| Flash | 16 MB detected, JEDEC manufacturer `0x20`, device `0x4018`. Flash voltage set by strapping pin: 3.3 V. | B |
+| PSRAM | None expected on a WROOM-32E (module datasheet). Not measured. | — |
+| USB-serial | WCH CH340 (USB `VID_1A86&PID_7523`) | B |
+| Buttons | Labelled `DL` (download, GPIO0) and `RES` (reset) | O, S |
+| Supply | DC 12 V or 24 V | O, V |
 
-GPIO0, GPIO45 and GPIO46 are ESP32-S3 strapping pins (chip datasheet).
+**USB has no power path.** With a USB-A to USB-C cable and no DC supply, the board shows no sign of power and Windows sees no device. Two cables were tried, and the owner reports there is no power path from USB to the ESP32 (O). With the DC input powered, the CH340 enumerates (B). So the CH340 is powered from the board's own rail, and **flashing needs DC power**. The power and USB circuits are not in the schematic (S).
 
-## Programming
+**Download mode works.** Hold `DL`, press and release `RES`, release `DL`; esptool then connects (B). Whether esptool's automatic reset (DTR/RTS) works has not been tested.
 
-- **Vendor-supported toolchain:** Arduino IDE only. Board package "esp32 by Espressif
-  Systems" ≥ 3.0.0, board "ESP32S3 Dev Module". Enable "USB CDC On Boot" to get `Serial`
-  output over the USB-C port. The wiki gives no ESP-IDF or MicroPython instructions; the
-  runtime for this project is still an open decision.
-- **Demo libraries:** ArduinoJson v6.21.4, PubSubClient v2.8.0, NTPClient v3.2.1 (bundled
-  in the zip).
-- **Download mode:** hold BOOT, press and release RESET, then release BOOT. If the serial
-  port shows "waiting for download..." after flashing, press RESET.
-- **Factory firmware restore:** flash `Firmware/ESP32-S3-POE-ETH-8DI-8RO.bin` at address
-  `0x00` (zip `ReadMe.txt`).
-- **Demos:** `MAIN_WIFI_AP`, `MAIN_WIFI_STA`, `MAIN_WIFI_MQTT`, `MAIN_ALL`. The MQTT demos
-  target the Waveshare cloud, which the wiki says is no longer maintained.
+**Shipped firmware.** At power-up it switches the relays on in sequence and sounds the buzzer (O). What the firmware is, and what else it does, is unknown. It has not been backed up yet: the 2026-12-03 attempt used `ro-tools bringup --pre-erase`, which is hard-coded for an ESP32-S3 and stopped before reading.
+
+## ESP32 pin map
+
+| GPIO | Function | Source | Notes |
+|---|---|---|---|
+| 0 | `DL` button | S, O | Strapping pin (low at reset = download mode) |
+| 1, 3 | UART0 TX, RX to the CH340 | S (`U0T`, `U0R`) | Console and flashing |
+| 2 | Net `GPIO2` through R107 | S | Destination not shown. Strapping pin. |
+| 4 | I2C SDA | V, S, D, E | Shared bus (see "I2C bus") |
+| 5 | I2C SCL | V, S, D, E | Strapping pin |
+| 12 | Buzzer (`BEEP` through R106) | V, S, D, E | Strapping pin MTDI: must be low at reset for a 3.3 V flash supply. B reports 3.3 V, so it is low. |
+| 13 | RS485 TX (DI of U22) | V, S, D, E | |
+| 14 | RS485 RX (RO of U22 through buffer U23) | V, S, D, E | The ESPHome page also puts `one_wire` on GPIO14. That conflicts with S and D; see "HMI / 1-Wire port". |
+| 15 | HMI RX, or 1-Wire bus 1 (jumper H2) | V, S, D | Strapping pin MTDO |
+| 16 | HMI TX, or 1-Wire bus 2 (jumper H2) | V, S, D | |
+| 17 | LAN8720 reference clock output (`CLK_NET`) | V, S, D, E | `ETH_CLOCK_GPIO17_OUT` in D |
+| 18 | LAN8720 MDIO | V, S, D, E | |
+| 19, 21, 22 | EMAC TXD0, TX_EN, TXD1 | S | Fixed RMII pins |
+| 23 | LAN8720 MDC | V, S, D, E | |
+| 25, 26, 27 | EMAC RXD0, RXD1, CRS_DV | S | Fixed RMII pins |
+| 32 | IR transmitter | V, S, D, E | 38 kHz carrier (V) |
+| 33 | IR receiver | V, S, D, E | |
+| 34, 35, 36, 39 | Nets `GPIO34`, `GPIO35`, `GPIO36`, `GPIO39` | S | Destination not shown. These are input-only pins. |
+| 6-11 | Module flash | ESP32 datasheet | Not usable |
+
+Ethernet PHY address 0 and no PHY power pin (`ETH_POWER_PIN -1` in D, `phy_addr: 0` in E). The PHY's `nRST` is on net `RST_NET`, whose driver is not shown (S).
+
+## I2C bus (GPIO4 SDA, GPIO5 SCL)
+
+| Address | Device | Function | Source |
+|---|---|---|---|
+| `0x24` | PCF8574 U14 | Relay outputs 1-8 | V, S, D, E |
+| `0x26` | PCF8574 U41 | Inputs X1-X8 | V, S, D, E |
+| `0x48` | ADS1115 U46 | Analog inputs | V, S, D, E |
+| `0x60` | MCP4725 U43 | DAC output. The schematic text says "MCP4825"; U43's 6-pin pinout and every other source say MCP4725. | V, S, D, E |
+
+Pull-ups to 3.3 V are drawn beside each PCF8574: R54-R56 and R25-R27 (S). Resistors drawn beside the ADS1115 (R61, R62) and the MCP4725 (R65, R66) connect to the 5 V net (S). Both chips run from 5 V (S). Values and fitting are not shown. **Measure the idle SDA and SCL voltage before connecting anything to the bus.** ESP32 GPIOs are not 5 V tolerant (ESP32 datasheet).
+
+The same bus is brought out on the two expansion connectors (see below).
+
+## Relay outputs
+
+- **Drive chain (S):**
+  - PCF8574 U14 pins P0-P7 drive nets OT1-OT8, which have resistor-network pull-ups (RN1, RN2) to 3.3 V.
+  - OT1-OT8 go into U74 and U75, two 14-pin hex logic gates. **The schematic does not name the part.**
+  - Their outputs OUT1-OUT8 drive U18, an 18-pin array with pins Input 1-8, GND, COM and Output 1-8. That pinout matches a ULN2803-type Darlington driver; COM is on 12 V.
+  - U18 drives RLY1-RLY8, the coils of relays K17-K24, which are fed from 12 V.
+- **Relays:** marked JQC-3FF, 12VDC-1ZS(551), contacts 10 A 277 VAC / 12 A 125 VAC (V, photo).
+  - The terminals are `NOn`, `PCOMn`, `NCn` for each channel (S); V's photo labels them NO, COM, NC.
+  - This is a resistive contact rating; the project never switches the pump motor through a board relay (`docs/safety/SAFETY_REQUIREMENTS.md`).
+
+**Relay polarity: the sources disagree, and the bench settled it:**
+
+| Source | Relay energized when the PCF8574 pin is |
+|---|---|
+| Vendor ESPHome YAML in the demo zip (`inverted: false`) | HIGH |
+| Vendor demo `2_Wire_PCF8574_Input_trigger_output.ino` (prints "Relay 1 turned ON" after writing LOW) | LOW |
+| ESPHome community page (`inverted: true`) | LOW |
+
+**Resolved by observation (2026-12-03): LOW = energized, HIGH = de-energized.**
+- With `DL` held during power-up, the ROM bootloader runs and nothing writes the I2C bus, so the PCF8574 stays in its power-on state with every pin HIGH.
+- The owner reports that this "stops any relay actions from happening" and that there is no sign of the usual boot sequence (O).
+- So HIGH is de-energized, U74/U75 invert the signal, and the vendor ESPHome YAML (`inverted: false`) is wrong for relays.
+- **Still to confirm:**
+  - NO-COM continuity with a meter in that state, for all eight relays;
+  - the U74/U75 marking (optional; it would confirm the inversion).
+
+## Digital inputs X1-X8
+
+- **Circuit (S, V):** each input Xn goes through a series resistor (R1-R8) to a 4-pin optocoupler (U1-U8) with a dual-colour indicator LED.
+  - The LED lights red for NPN and green for PNP (V).
+  - The optocoupler outputs IND1-IND8 go to PCF8574 U41, with pull-ups.
+- **Active input reads LOW** at the PCF8574. The vendor input demo treats LOW as "pressed" (D), and the ESPHome page inverts the inputs (E).
+- **S1 is the common of all eight input optocouplers** (S):
+  - NPN mode: S1 to DC+, inputs switched to GND.
+  - PNP mode: S1 to GND, inputs switched to DC+.
+- **Not stated by any source:**
+  - input voltage range, threshold and current;
+  - isolation rating;
+  - whether the optocouplers are bidirectional parts (the NPN/PNP choice implies it).
+
+## Analog inputs and output
+
+Terminal P11 carries, in order: 5V, ANALOG01, ANALOG02, GND, DAC_OUT1 (S). The owner reads the labels `DAC1`, `ADC1`, `ADC2` on the board (O).
+
+| Channel | Path | Range | Source |
+|---|---|---|---|
+| ADS1115 AIN0-AIN1, differential | Current-transformer input on a 3.5 mm jack J6 (PJ325) with an L-C filter. The vendor demo uses an SCT013-30A-1V. | CT dependent | V, S, D |
+| `ADC1` to AIN2 | Op-amp U73.1 on the 12 V rail, then AIN2 | 0-5 V | V, S. The ESPHome page's table says 0-10 V; V and S both say 0-5 V. |
+| `ADC2` to AIN3 | 200 Ω 0.1 % shunt R60, then op-amp U73.2, then AIN3 | 0/4-20 mA (20 mA × 200 Ω = 4.0 V) | V, S |
+| `DAC1` | MCP4725 (5 V supply), then op-amp U45 non-inverting with gain 2 (Rf R63 = Ri R64 = 10 kΩ), 12 V rail | 0-10 V, load 40-60 mA, ±0.5 % FS | V, S, D |
+
+The ADS1115 runs from 5 V (S). None of these channels is part of the RO design (ADR-0014).
+
+## RS485
+
+| Item | Value | Source |
+|---|---|---|
+| Transceiver | MS2548 (U22) on 5 V. Automatic direction control: no DE/RE pin from the ESP32. | V, S |
+| RX path | RO through R67 to buffer U23 (5-pin, OE#, VCC 3.3 V), then GPIO14 | S |
+| TX path | GPIO13 to DI | S |
+| Termination | R71, 120 Ω across A-B. No jumper is drawn, so it appears to be always fitted. | S, V (photo shows R71 "120R") |
+| Bias | R69 and R70 are drawn on A and B; values not shown | S |
+| Protection | Series fuses F1 and F2 on A and B; D41-D43 | S |
+| Terminal | P12: two pins, A and B. **No GND/reference terminal.** | S, V (photo) |
+| Isolation | None drawn: the transceiver runs from the board's own 5 V | S |
+| Rate | Up to 115200 bit/s | V |
+
+## Ethernet, Wi-Fi, Bluetooth
+
+- **Ethernet:** LAN8720A PHY over RMII to an RJ45 jack with magnetics, 10/100 Mbit/s (V, S).
+- **Wi-Fi and Bluetooth:** 2.4 GHz Wi-Fi 802.11b/g/n and Bluetooth 4.2 from the module (V).
+- The ESPHome page says Wi-Fi and Ethernet cannot be used together. That is an ESPHome limitation, not a stated hardware limit.
+
+## HMI / 1-Wire port and jumper H2
+
+- **Connector P15** (4 pins): GND, TX, RX, 5V (S, and silkscreen "GND TX RX 5V", O).
+- **Jumper H2** (2 × 3 pins): labelled HMI on one side and 1-WIRE on the other (O, S). The owner describes it as two jumper blocks; the schematic draws one 6-pin header.
+  - **Caps on left and centre: HMI.** P15 is a UART on GPIO15 (RX) and GPIO16 (TX). The vendor HMI demo uses 9600 8N1 and toggles relays on text commands (D).
+  - **Caps on centre and right: 1-Wire.** Two 4.7 kΩ pull-ups are switched in (S). GPIO15 and GPIO16 each become a 1-Wire bus, and the vendor demo reads one DS18B20 on each (D).
+- **Pull-up rail is unconfirmed.** The demo comment says the 1-Wire pull-up goes "between 5V and DATA" (D). Measure the idle voltage on GPIO15 and GPIO16 in 1-Wire mode before trusting it (ESP32 GPIOs are not 5 V tolerant).
+- The ESPHome page's `one_wire` on GPIO14 conflicts with S and D, which both put 1-Wire on GPIO15/16.
+
+## I2C expansion connectors
+
+- **The owner sees two connectors labelled `IIC PORT`.** Both have SDA, SCL and GND; the fourth pin is +5 V on one and +12 V on the other (O).
+- **The schematic names them** "5V IIC expansion port" (P17: SDA, SCL, GND, 5V) and "12V IIC expansion port", meant for the vendor's DO8 relay and ADI16 input expansion boards (P0: 12V, GND, SCL, SDA) (S).
+- The product document also shows a 4-pin `SHT3X` sensor header (P01) on the same bus (V, S).
+- All of them carry the board's internal I2C bus, the one that also drives the relays (see safety finding 3).
+
+## Buzzer and IR
+
+- **Buzzer:** on GPIO12 through R106 and a transistor (S, D).
+- **IR:** transmitter on GPIO32 and receiver module on GPIO33 (V, S, D).
+
+## Power
+
+- **Input terminal CN15:** GND, GND, 12V/24V (V, photo). DC 12 V or 24 V (V, O).
+- **Protection:** the vendor claims overvoltage, undervoltage and overcurrent protection, with no values (V). The power circuit is not in the schematic (S).
+- **Rails seen on the schematic:**
+  - 12 V: relay coils, U18 COM, the op-amps, the 12 V expansion port.
+  - 5 V: RS485, ADS1115, MCP4725, the HMI port, the 5 V expansion port.
+  - 3.3 V, and a separate 3VNET for the PHY.
+- **Unknown:** whether the 12 V rail is the input itself when the board runs from 12 V, and the input voltage limits.
+
+## Programming (vendor)
+
+- **Arduino IDE:** the vendor uses Arduino-ESP32 core 2.0.17, board "NodeMCU-32S", and Renzo Mischianti's PCF8574 library (V, D).
+- **ESPHome:** an ESPHome YAML on the esp-idf framework is included (D).
+- **Runtime choice:** the project's runtime is still ADR-0007 (C++ on Arduino-ESP32 ≥ 3.0 with PlatformIO). The vendor's core version is not adopted (ADR-0014).
 
 ## Safety-relevant findings
 
-These bear directly on `docs/safety/SAFETY_REQUIREMENTS.md` and the "Verify" list in
-`../HARDWARE_SPEC.md`.
+These bear on `docs/safety/SAFETY_REQUIREMENTS.md` and on AGENTS.md rule 3.
 
-1. **The demo firmware switches relays from unauthenticated remote sources.** The demo
-   code toggles relays on commands from Bluetooth, a WiFi access point web page, RS485,
-   and directly from the digital inputs (`Relay_Immediate_Default 1` in `WS_DIN.h`). The
-   board presumably ships with this or the test firmware loaded (*unverified*). Do not
-   connect any load to the relay terminals until project firmware has replaced it.
-2. **The demo firmware transmits on RS485 as a bus master.** It sends Modbus-style relay
-   frames at 9600 8N1 to an external "Modbus RTU Relay" (`Extension_Enable 1`). Do not
-   connect the sensor node bus while vendor firmware is loaded.
-3. **Relay state between power-up and firmware init is unknown.** The relays are driven
-   through the TCA9554 expander, which powers up with all pins as inputs. What the relay
-   drivers do with undriven inputs depends on the board circuit, and there is no
-   schematic. Measure on the bench: relay state at power-on, during reset, in download
-   mode, and with firmware crashed. The demo writes the output register to `0x00` before
-   switching the pins to output mode; project firmware should keep that order.
-4. **Relays also hang on the I2C bus.** An I2C fault leaves relays in their last commanded
-   state. This reinforces the existing rule that pump enable must pass through
-   independent hardwired safety contacts.
-5. **Relay rating is a resistive contact rating.** The wiki's own safety notes warn about
-   inductive inrush and recommend fusing and RC snubbers or varistors, consistent with
-   the spec's "no direct 120 VAC motor switching via board relay".
+1. **Relay power-up state: off (observed 2026-12-03).**
+   - A PCF8574 has no reset input. Its pins go HIGH at power-on (TI datasheet) and keep their last state across an ESP32 reset.
+   - With `DL` held at power-up, no relay acted (O). So HIGH is de-energized, and the relays start off until firmware writes the port.
+   - **Still true:** a relay that firmware has energized stays energized through an ESP32 reset, hang or watchdog reset until firmware writes it off or power is removed (finding 3).
+   - **Firmware rule:** the relay port byte is active-low. Write `0xFF` (all off) as the first I2C action after every boot. Never write `0x00`, which energizes all eight.
+   - Confirm with a meter (NO-COM open on all eight relays) before connecting loads.
+2. **The shipped firmware switches relays on its own.**
+   - At power-up it cycles the relays (O). The vendor demos also switch relays from the digital inputs, from HMI serial commands and from web pages (D).
+   - Treat the shipped firmware as unknown. Connect no load and no RS485 bus while it is loaded.
+3. **Relays and inputs depend on a shared I2C bus that leaves the board.**
+   - A bus fault, including one on an expansion cable, freezes the relays in their last state and stops input reads.
+   - A hung or resetting ESP32 does not release the relays either (finding 1).
+   - Firmware must treat any I2C error as a fault. The hardwired interlocks remain the protection.
+   - Do not use the expansion connectors in the RO build without a decision.
+4. **The "magnetic latching" claim is contradicted.**
+   - The product document says the relays "adopt magnetic latching technology" (V).
+   - The schematic shows single-coil relays driven continuously from 12 V through the Darlington array, which is how a non-latching relay is driven (S).
+   - Bench check, with no load: energize a relay, remove DC power, and confirm NO-COM opens.
+5. **RS485 is not isolated** and has no reference terminal. Its 120 Ω termination and bias resistors appear to be always fitted. See WIRING.md section 3.
+6. **The board uses strapping pins:** GPIO12 (buzzer), GPIO15 (HMI/1-Wire), GPIO5 (SCL), GPIO2 and GPIO0.
+   - A device on the HMI port that pulls GPIO15 low at reset only silences the ROM boot log.
+   - Anything that holds GPIO12 high at reset selects a 1.8 V flash supply and stops the boot (ESP32 datasheet).
+7. **Possible 5 V on ESP32 pins:** check the I2C and 1-Wire pull-ups (sections above).
 
 ## Still open
 
-- Digital input voltage range and thresholds, wet/dry contact wiring (wiki gives none).
-- RS485 transceiver part, direction control, bias resistors.
-- Whether USB-C and the 7–36 V input may be connected at the same time.
-- Relay state at boot (item 3 above).
+- Meter confirmation of relays off at power-up with `DL` held (polarity observed 2026-12-03: LOW = energized); relay state during reset and with firmware hung; U74/U75 marking (optional).
+- Relay release on power loss (finding 4).
+- Input voltage range, thresholds, current and isolation for X1-X8.
+- I2C idle voltage, and which pull-ups are fitted.
+- RS485 bias resistor values, and the measured termination.
+- Supply input range, power circuit, and the 12 V rail source.
+- CH340 auto-reset behaviour.
+- What the shipped firmware does; take a backup before erasing.
+- Where the GPIO2 and GPIO34/35/36/39 nets go.
 - Safety approvals: none stated.
-- Schematic: not published; ask Waveshare support if needed.

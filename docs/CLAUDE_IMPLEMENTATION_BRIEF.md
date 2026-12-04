@@ -1,7 +1,7 @@
 # Claude Code implementation brief
 
 ## Objective
-Implement a robust ESP32 sensor acquisition node that serves versioned measurements over RS485/Modbus RTU to an industrial ESP32-S3 RO controller. Establish simulated integration before using real pumps or valves.
+Implement a robust ESP32 sensor acquisition node that serves versioned measurements over RS485/Modbus RTU to an industrial ESP32 RO controller (Hankerila HKL-EA8, ADR-0014). Establish simulated integration before using real pumps or valves.
 
 ## Read order
 1. `docs/specs/SENSOR_NODE_MODBUS_RS485_SPEC.md`
