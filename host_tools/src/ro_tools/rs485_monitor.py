@@ -1,19 +1,29 @@
-"""Passive RS485 monitor for the HKL-EA8 bring-up probe's beacon.
+"""Passive RS485 monitor for the HKL-EA8 bench firmware's broadcast frames.
 
-The probe (``firmware/hkl_ea8_bringup``) sends one beacon frame on the RS485 port
-every ``period_ms`` (default 1000 ms at 19200 8E1) while no ``rs485`` test runs. This
-module listens on the PC's USB-RS485 adapter, never transmits, and reports:
+Two firmwares broadcast on the RS485 port at 19200 8E1, and this module decodes
+both:
 
-- every beacon (sequence number, board uptime, free heap, reset reason);
-- **missed** beacons (a jump in the sequence number);
+- the bring-up probe (``firmware/hkl_ea8_bringup``): a **beacon** every
+  ``period_ms`` (default 1000 ms) while no ``rs485`` test runs;
+- the input monitor (``firmware/hkl_ea8_input_monitor``): an **input frame** for
+  every accepted change of X1-X8, plus a heartbeat every second (layout in
+  ``firmware/hkl_ea8_input_monitor/src/input_frame.h`` and :func:`encode_input_frame`).
+
+It listens on the PC's USB-RS485 adapter, never transmits, and reports:
+
+- every frame (logged at DEBUG), and every input change (INFO);
+- **missed** frames (a jump in the sequence number) and **missed input changes**
+  (the board's change counter moved more than the frames showed, or the state
+  changed without a change frame);
+- **input read faults** reported by the board (flag bit 0);
 - board **resets** (the sequence number restarts);
-- **silences** (no beacon for more than two periods plus :data:`SILENCE_MARGIN_S`);
-- **junk**: bytes that are not part of a valid beacon, such as the ``0x00`` the
+- **silences** (no frame for more than two periods plus :data:`SILENCE_MARGIN_S`);
+- **junk**: bytes that are not part of a valid frame, such as the ``0x00`` the
   transceiver drives onto the bus during a board reset (one warning per burst, and
-  a total when the next beacon arrives).
+  a total when the next frame arrives).
 
-It runs happily in the background while other probe commands are used on the
-console, so link problems show up while the board is being exercised.
+It runs happily in the background while the board is exercised, so link problems
+show up as they happen.
 
 Beacon frame, :data:`FRAME_LEN` bytes, integers little-endian::
 
@@ -44,6 +54,17 @@ from loguru import logger
 
 #: First two bytes of every beacon.
 MAGIC = b"\xf8\xb5"
+#: First two bytes of every input frame.
+INPUT_MAGIC = b"\xf8\xb6"
+#: Input frame format version.
+INPUT_VERSION = 1
+#: Input frame length in bytes, CRC included.
+INPUT_FRAME_LEN = 26
+#: Input frame reasons.
+INPUT_REASONS = ("heartbeat", "change", "boot", "flags")
+#: Input frame flag bits.
+FLAG_READ_FAILED = 0x01
+FLAG_RELAY_OFF_NACK = 0x02
 #: Beacon format version.
 VERSION = 1
 #: Fixed test pattern in every beacon.
@@ -60,6 +81,8 @@ READ_TIMEOUT_S = 0.05
 
 _BODY = struct.Struct("<2sBBIIIH4s")  # everything before the CRC
 assert _BODY.size + 2 == FRAME_LEN
+_INPUT_BODY = struct.Struct("<2sBBIIBBBBIHH")
+assert _INPUT_BODY.size + 2 == INPUT_FRAME_LEN
 
 #: esp_reset_reason_t names, as the probe's ``boot.reset_reason`` prints them.
 RESET_REASONS = (
@@ -110,6 +133,95 @@ class Beacon:
     free_heap: int
     period_ms: int
 
+    def describe(self) -> str:
+        """One line for the log."""
+        return (
+            f"beacon seq={self.seq} uptime_ms={self.uptime_ms} heap={self.free_heap}"
+            f" reset_reason={self.reset_reason} period_ms={self.period_ms}"
+        )
+
+
+def _inputs_text(mask: int) -> str:
+    return ",".join(f"X{i + 1}" for i in range(8) if mask >> i & 1) or "none"
+
+
+@dataclass(frozen=True)
+class InputFrame:
+    """The contents of one input-monitor frame."""
+
+    reason: int
+    seq: int
+    uptime_ms: int
+    #: Bit n set = input X(n+1) active.
+    active: int
+    changed: int
+    flags: int
+    reset_reason: int
+    #: Accepted input changes since boot (one per input per change).
+    change_count: int
+    period_ms: int
+    read_errors: int
+
+    @property
+    def reason_name(self) -> str:
+        """``heartbeat``, ``change``, ``boot`` or ``flags``."""
+        r = self.reason
+        return INPUT_REASONS[r] if r < len(INPUT_REASONS) else f"reason{r}"
+
+    def describe(self) -> str:
+        """One line for the log."""
+        return (
+            f"inputs seq={self.seq} uptime_ms={self.uptime_ms} {self.reason_name}"
+            f" active={_inputs_text(self.active)} changed={_inputs_text(self.changed)}"
+            f" flags=0x{self.flags:02x} changes={self.change_count}"
+            f" read_errors={self.read_errors}"
+        )
+
+
+#: Any decoded frame.
+Frame = Beacon | InputFrame
+
+
+def encode_input_frame(f: InputFrame) -> bytes:
+    """Build the frame the input monitor sends for ``f``.
+
+    :param f: Frame contents.
+    :returns: :data:`INPUT_FRAME_LEN` bytes.
+    """
+    body = _INPUT_BODY.pack(
+        INPUT_MAGIC,
+        INPUT_VERSION,
+        f.reason,
+        f.seq,
+        f.uptime_ms,
+        f.active,
+        f.changed,
+        f.flags,
+        f.reset_reason,
+        f.change_count,
+        f.period_ms,
+        f.read_errors,
+    )
+    return body + struct.pack("<H", crc16_modbus(body))
+
+
+def decode_input_frame(frame: bytes) -> InputFrame:
+    """Check and decode one input frame.
+
+    :param frame: Exactly :data:`INPUT_FRAME_LEN` bytes.
+    :returns: The frame.
+    :raises ValueError: On a wrong length, marker, version or CRC.
+    """
+    if len(frame) != INPUT_FRAME_LEN:
+        raise ValueError(f"length {len(frame)}, expected {INPUT_FRAME_LEN}")
+    body, (crc,) = frame[:-2], struct.unpack("<H", frame[-2:])
+    if crc16_modbus(body) != crc:
+        raise ValueError("CRC mismatch")
+    magic, version, *fields = _INPUT_BODY.unpack(body)
+    if magic != INPUT_MAGIC or version != INPUT_VERSION:
+        raise ValueError("not a version-1 input frame")
+    return InputFrame(*fields)
+
 
 def encode_beacon(b: Beacon) -> bytes:
     """Build the frame the probe sends for ``b`` (used by tests and simulations).
@@ -142,30 +254,36 @@ def decode_beacon(frame: bytes) -> Beacon:
 
 
 @dataclass(frozen=True)
-class BeaconEvent:
-    """A valid beacon, received at monotonic time ``t``."""
+class FrameEvent:
+    """A valid frame (beacon or input frame), received at monotonic time ``t``."""
 
     t: float
-    beacon: Beacon
+    frame: Frame
 
 
 @dataclass(frozen=True)
 class JunkEvent:
-    """Bytes that are not part of a valid beacon, received at monotonic time ``t``."""
+    """Bytes that are not part of a valid frame, received at monotonic time ``t``."""
 
     t: float
     data: bytes
 
 
-Event = BeaconEvent | JunkEvent
+Event = FrameEvent | JunkEvent
+
+#: Second byte -> (frame length, decoder). Every frame starts with 0xF8.
+_DECODERS: dict[int, tuple[int, Callable[[bytes], Frame]]] = {
+    MAGIC[1]: (FRAME_LEN, decode_beacon),
+    INPUT_MAGIC[1]: (INPUT_FRAME_LEN, decode_input_frame),
+}
 
 
-class BeaconParser:
-    """Split a received byte stream into beacons and junk.
+class FrameParser:
+    """Split a received byte stream into frames and junk.
 
-    Bytes are held back only while they could still be the start of a beacon; a
+    Bytes are held back only while they could still be the start of a frame; a
     candidate that fails the checks gives up its first byte as junk and the search
-    resumes at the next byte, so a corrupted beacon cannot hide the one after it.
+    resumes at the next byte, so a corrupted frame cannot hide the one after it.
     """
 
     def __init__(self) -> None:
@@ -176,25 +294,31 @@ class BeaconParser:
 
         :param data: Bytes just read (may be empty).
         :param t: Monotonic time they were read.
-        :returns: The beacons and junk they completed, in stream order.
+        :returns: The frames and junk they completed, in stream order.
         """
         self._buf += data
         events: list[Event] = []
         junk = bytearray()
         while self._buf:
-            start = self._buf.find(MAGIC)
+            start = self._buf.find(MAGIC[0])
             if start < 0:
-                # Keep a trailing first magic byte: it may start the next beacon.
-                keep = 1 if self._buf[-1] == MAGIC[0] else 0
-                junk += self._buf[: len(self._buf) - keep]
-                del self._buf[: len(self._buf) - keep]
+                junk += self._buf
+                self._buf.clear()
                 break
             junk += self._buf[:start]
             del self._buf[:start]
-            if len(self._buf) < FRAME_LEN:
+            if len(self._buf) < 2:
+                break  # a lone 0xF8 may start the next frame
+            kind = _DECODERS.get(self._buf[1])
+            if kind is None:
+                junk.append(self._buf[0])
+                del self._buf[0]
+                continue
+            length, decode = kind
+            if len(self._buf) < length:
                 break
             try:
-                beacon = decode_beacon(bytes(self._buf[:FRAME_LEN]))
+                frame = decode(bytes(self._buf[:length]))
             except ValueError:
                 junk.append(self._buf[0])
                 del self._buf[0]
@@ -202,95 +326,189 @@ class BeaconParser:
             if junk:
                 events.append(JunkEvent(t, bytes(junk)))
                 junk = bytearray()
-            events.append(BeaconEvent(t, beacon))
-            del self._buf[:FRAME_LEN]
+            events.append(FrameEvent(t, frame))
+            del self._buf[:length]
         if junk:
             events.append(JunkEvent(t, bytes(junk)))
         return events
 
 
+@dataclass(frozen=True)
+class Note:
+    """Something worth logging: ``level`` is a loguru level name."""
+
+    level: str
+    text: str
+
+
 @dataclass
 class MonitorStats:
-    """Running totals; :meth:`update` returns a message for each notable event."""
+    """Running totals; :meth:`update` returns a :class:`Note` per notable event."""
 
-    beacons: int = 0
+    frames: int = 0
     missed: int = 0
     resets: int = 0
     silences: int = 0
-    #: Junk bytes before the first beacon (the monitor may start mid-frame).
+    #: Input changes seen in change frames (one per input).
+    input_changes: int = 0
+    #: Input changes the board counted but no change frame showed.
+    missed_changes: int = 0
+    #: Times the board started reporting failed input reads.
+    read_faults: int = 0
+    #: Junk bytes before the first frame (the monitor may start mid-frame).
     leadin_bytes: int = 0
     junk_bytes: int = 0
-    #: Junk bursts: runs of junk with no beacon in between (one warning each).
+    #: Junk bursts: runs of junk with no frame in between (one warning each).
     junk_events: int = 0
     first_t: float | None = None
     last_t: float | None = None
-    last: Beacon | None = None
+    last: Frame | None = None
     intervals_s: list[float] = field(default_factory=list)
     _burst_bytes: int = field(default=0, repr=False)
     _burst_chunks: int = field(default=0, repr=False)
     _burst_t0: float = field(default=0.0, repr=False)
 
-    def update(self, ev: Event) -> list[str]:
+    def update(self, ev: Event) -> list[Note]:
         """Account for one event.
 
         :param ev: Parser output.
-        :returns: Warnings to log (missed beacons, reset, silence, junk); empty for
-            an ordinary beacon.
+        :returns: Notes to log: WARNING for missed frames or changes, resets,
+            silences, read faults and junk; INFO for input changes and boots. Empty
+            for an ordinary beacon or heartbeat.
         """
         if isinstance(ev, JunkEvent):
-            if self.beacons == 0:
+            if self.frames == 0:
                 self.leadin_bytes += len(ev.data)
                 return []
             self.junk_bytes += len(ev.data)
             self._burst_bytes += len(ev.data)
             self._burst_chunks += 1
             if self._burst_chunks > 1:
-                return []  # same burst: summed up when the next beacon arrives
+                return []  # same burst: summed up when the next frame arrives
             self.junk_events += 1
             self._burst_t0 = ev.t
-            return [f"junk {len(ev.data)} byte(s): {_hex(ev.data)}"]
-        notes: list[str] = []
+            return [Note("WARNING", f"junk {len(ev.data)} byte(s): {_hex(ev.data)}")]
+        notes: list[Note] = []
         if self._burst_chunks > 1:
             notes.append(
-                f"junk burst ended: {self._burst_bytes} byte(s) over {ev.t - self._burst_t0:.1f} s"
+                Note(
+                    "WARNING",
+                    f"junk burst ended: {self._burst_bytes} byte(s)"
+                    f" over {ev.t - self._burst_t0:.1f} s",
+                )
             )
         self._burst_bytes = self._burst_chunks = 0
-        b = ev.beacon
+        b = ev.frame
+        reset = False
         if self.last is not None and self.last_t is not None:
             dt = ev.t - self.last_t
             if b.seq <= self.last.seq:
+                reset = True
                 self.resets += 1
                 notes.append(
-                    f"board reset: seq {self.last.seq} -> {b.seq}, reset reason"
-                    f" {b.reset_reason}:{reset_reason_name(b.reset_reason)},"
-                    f" uptime {b.uptime_ms} ms, {dt:.1f} s since the last beacon"
+                    Note(
+                        "WARNING",
+                        f"board reset: seq {self.last.seq} -> {b.seq}, reset reason"
+                        f" {b.reset_reason}:{reset_reason_name(b.reset_reason)},"
+                        f" uptime {b.uptime_ms} ms, {dt:.1f} s since the last frame",
+                    )
                 )
             else:
                 self.intervals_s.append(dt)
                 if b.seq > self.last.seq + 1:
                     lost = b.seq - self.last.seq - 1
                     self.missed += lost
-                    notes.append(f"missed {lost} beacon(s): seq {self.last.seq} -> {b.seq}")
+                    notes.append(
+                        Note("WARNING", f"missed {lost} frame(s): seq {self.last.seq} -> {b.seq}")
+                    )
             if dt > 2 * b.period_ms / 1000 + SILENCE_MARGIN_S:
                 self.silences += 1
-                notes.append(f"silence: {dt:.2f} s without a beacon (period {b.period_ms} ms)")
+                notes.append(
+                    Note(
+                        "WARNING",
+                        f"silence: {dt:.2f} s without a frame (period {b.period_ms} ms)",
+                    )
+                )
+        if isinstance(b, InputFrame):
+            prev = self.last if isinstance(self.last, InputFrame) and not reset else None
+            notes += self._input_notes(b, prev)
         if self.first_t is None:
             self.first_t = ev.t
-        self.beacons += 1
+        self.frames += 1
         self.last, self.last_t = b, ev.t
+        return notes
+
+    def _input_notes(self, f: InputFrame, prev: InputFrame | None) -> list[Note]:
+        """Changes, missed changes and read faults for one input frame.
+
+        :param f: The new frame.
+        :param prev: The previous input frame of the same boot, if any.
+        :returns: Notes to log.
+        """
+        notes: list[Note] = []
+        if f.reason_name == "boot" or prev is None:
+            notes.append(
+                Note(
+                    "INFO",
+                    f"inputs ({f.reason_name}): active {_inputs_text(f.active)},"
+                    f" {f.change_count} change(s) since boot",
+                )
+            )
+        if f.reason_name == "change":
+            self.input_changes += f.changed.bit_count()
+            edges = ", ".join(
+                f"X{i + 1} {'on' if f.active >> i & 1 else 'off'}"
+                for i in range(8)
+                if f.changed >> i & 1
+            )
+            notes.append(Note("INFO", f"input change at {f.uptime_ms} ms: {edges}"))
+        if prev is not None:
+            shown = f.changed.bit_count() if f.reason_name == "change" else 0
+            unseen = f.change_count - prev.change_count - shown
+            expected = prev.active ^ (f.changed if f.reason_name == "change" else 0)
+            if unseen > 0 or f.active != expected:
+                lost = max(unseen, (f.active ^ expected).bit_count())
+                self.missed_changes += lost
+                notes.append(
+                    Note(
+                        "WARNING",
+                        f"missed {lost} input change(s): active {_inputs_text(expected)}"
+                        f" expected, {_inputs_text(f.active)} reported",
+                    )
+                )
+        was_failing = prev is not None and prev.flags & FLAG_READ_FAILED
+        if f.flags & FLAG_READ_FAILED and not was_failing:
+            self.read_faults += 1
+            notes.append(
+                Note("WARNING", f"board reports failed input reads ({f.read_errors} so far)")
+            )
+        elif was_failing and not f.flags & FLAG_READ_FAILED:
+            notes.append(Note("INFO", f"input reads recovered ({f.read_errors} failed)"))
+        if f.flags & FLAG_RELAY_OFF_NACK and (prev is None or not prev.flags & FLAG_RELAY_OFF_NACK):
+            notes.append(Note("WARNING", "board reports the boot relay all-off write failed"))
         return notes
 
     @property
     def clean(self) -> bool:
-        """True if beacons arrived and none were missed or corrupted."""
-        return self.beacons > 0 and self.missed == 0 and self.junk_bytes == 0
+        """True if frames arrived and none, nor any input change, was missed or
+        corrupted, and the board reported no input read fault."""
+        return (
+            self.frames > 0
+            and self.missed == 0
+            and self.junk_bytes == 0
+            and self.missed_changes == 0
+            and self.read_faults == 0
+        )
 
     def to_dict(self) -> dict[str, Any]:
         """Summary as JSON-ready values."""
         iv = self.intervals_s
         return {
-            "beacons": self.beacons,
+            "frames": self.frames,
             "missed": self.missed,
+            "input_changes": self.input_changes,
+            "missed_changes": self.missed_changes,
+            "read_faults": self.read_faults,
             "resets": self.resets,
             "silences": self.silences,
             "junk_bytes": self.junk_bytes,
@@ -305,7 +523,9 @@ class MonitorStats:
                 if iv
                 else None
             ),
-            "last": None if self.last is None else self.last.__dict__,
+            "last": None
+            if self.last is None
+            else {"kind": type(self.last).__name__, **self.last.__dict__},
             "clean": self.clean,
         }
 
@@ -314,15 +534,16 @@ class MonitorStats:
         d = self.to_dict()
         iv = d["interval_ms"]
         ivs = f" interval_ms min={iv['min']} max={iv['max']} mean={iv['mean']}" if iv else ""
-        last = (
-            f" last seq={self.last.seq} uptime={self.last.uptime_ms / 1000:.0f}s"
-            f" heap={self.last.free_heap}"
-            if self.last
+        last = f" last: {self.last.describe()}" if self.last else ""
+        inputs = (
+            f" input_changes={self.input_changes} missed_changes={self.missed_changes}"
+            f" read_faults={self.read_faults}"
+            if isinstance(self.last, InputFrame)
             else ""
         )
         return (
-            f"beacons={d['beacons']} missed={d['missed']} resets={d['resets']}"
-            f" silences={d['silences']} junk_bytes={d['junk_bytes']}{ivs}{last}"
+            f"frames={d['frames']} missed={d['missed']} resets={d['resets']}"
+            f" silences={d['silences']} junk_bytes={d['junk_bytes']}{inputs}{ivs}{last}"
         )
 
 
@@ -349,8 +570,8 @@ def run_monitor(
 ) -> MonitorStats:
     """Listen until ``duration_s`` has passed (forever if None) or Ctrl-C.
 
-    Each beacon is logged at DEBUG, each notable event at WARNING, and a summary at
-    INFO every ``summary_every_s``.
+    Each frame is logged at DEBUG, each note at its level, and a summary at INFO
+    every ``summary_every_s``.
 
     :param ser: Open serial port (read only).
     :param duration_s: How long to listen, in seconds; None for no limit.
@@ -359,7 +580,7 @@ def run_monitor(
     :param clock: Monotonic clock (injectable for tests).
     :returns: The final stats.
     """
-    parser = BeaconParser()
+    parser = FrameParser()
     stats = MonitorStats()
     t0 = clock()
     next_summary = t0 + summary_every_s
@@ -369,20 +590,12 @@ def run_monitor(
             now = clock()
             for ev in parser.feed(data, now):
                 prev_t = stats.last_t
-                for note in stats.update(ev):
-                    logger.warning(note)
-                if isinstance(ev, BeaconEvent):
-                    b = ev.beacon
+                notes = stats.update(ev)
+                if isinstance(ev, FrameEvent):
                     dt = "" if prev_t is None else f" dt_ms={(ev.t - prev_t) * 1000:.1f}"
-                    logger.debug(
-                        "beacon seq={} uptime_ms={} heap={} reset_reason={} period_ms={}{}",
-                        b.seq,
-                        b.uptime_ms,
-                        b.free_heap,
-                        b.reset_reason,
-                        b.period_ms,
-                        dt,
-                    )
+                    logger.debug("{}{}", ev.frame.describe(), dt)
+                for note in notes:
+                    logger.log(note.level, note.text)
             if now >= next_summary:
                 next_summary = now + summary_every_s
                 logger.info(stats.summary_line())
