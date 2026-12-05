@@ -5,7 +5,7 @@ Scope: Hankerila HKL-EA8 main controller (ADR-0014). Covers the power input, RS4
 **Status: logical wiring only.**
 - Terminal names come from the vendor schematic and product photos (`reference/README.md`). Every name marked `[T]` below must be read from the board silkscreen and confirmed with a meter before connecting anything.
 - **Do not connect any load until all of these are done:**
-  - project firmware has replaced the vendor firmware;
+  - project firmware has replaced the vendor firmware (done 2026-12-04: the bring-up probe, `firmware/hkl_ea8_bringup`);
   - relays are confirmed off at power-up with a meter (observed 2026-12-03: no relay acts with `DL` held; LOW = energized);
   - relay release on power loss has been checked.
 
@@ -72,7 +72,7 @@ Link parameters (from `docs/specs/SENSOR_NODE_MODBUS_RS485_SPEC.md`): 19200 8E1.
   - The schematic shows bias resistors R69/R70 on the board; values unknown.
   - The node transceivers (THVD1450) have failsafe receivers and need none.
   - ADR-0012's optional controller-end bias (390 Ω from 3.3 V or 680 Ω from 5 V) is probably redundant. Confirm on the bench with an idle bus before adding any.
-- **Direction control:** automatic (MS2548). The board has no DE/RE pin from the ESP32 (vendor document and schematic). Confirm turnaround timing at 19200 8E1 on the bench.
+- **Direction control:** automatic (MS2548). The board has no DE/RE pin from the ESP32 (vendor document and schematic). Confirm turnaround timing at 19200 8E1 on the bench. Bench 2026-12-04 (reference README): the board does not hear its own transmission; the echo test passed at 9600 8N1 and 19200 8E1; the P12 `A`/`B` labels match a standard adapter's. The board drives the bus whenever GPIO13 is released (during reset and boot, or with UART1 stopped), so firmware opens UART1 early and never stops it.
 - **Cabling:** shielded Cat5e/Cat6 trunk with RS485 on a twisted pair. Keep it away from AC motor conductors. Bond the shield at the controller end only (interconnect doc, "Shield").
 - **Vendor firmware:** do not connect the bus while it is loaded. What it transmits is unknown.
 
@@ -142,7 +142,7 @@ Link parameters (from `docs/specs/SENSOR_NODE_MODBUS_RS485_SPEC.md`): 19200 8E1.
 | Terminal | Status |
 |---|---|
 | Inputs X1-X8, S1 | Not assigned. They could later report safety-loop status (for example an auxiliary contact on the HP cutoff), but only as status: the hardwired loop acts alone. Needs a decision. |
-| `ADC1`, `ADC2`, `DAC1`, CT jack | Not used. RO feed pressure is on the sensor node (ADR-0010). |
+| `ADC1`, `ADC2`, `DAC1`, CT jack | Not used. RO feed pressure is on the sensor node (ADR-0010). `DAC1` is not 0 V at power-up: the MCP4725 EEPROM holds mid-scale (probe, 2026-12-04; reference README). Leave it unconnected. |
 | HMI / 1-Wire port (P15, jumper H2) | Not used. |
 | I2C expansion connectors (5 V and 12 V) | Leave empty: they carry the relay expander's I2C bus (reference README, safety finding 3). |
 | Ethernet | Home Assistant integration (README architecture). Never plug the RJ45 node trunk in here. |

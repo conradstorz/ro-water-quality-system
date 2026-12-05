@@ -158,3 +158,24 @@
   - Dated design specs and plans are left as history.
 - **Host tools:** no behavior change. Help text, docstrings and README now say `--board controller`, its ESP32-S3 pre-erase backup and `rs485-echo` target the archived Waveshare probe. The probe policy test follows the probe to the archive. An HKL-EA8 backup path is a TODO.
 
+
+## HKL-EA8 factory firmware backup — 2026-12-03
+- `ro-tools bringup --board hkl-ea8 --pre-erase`: a read-only backup of the HKL-EA8 main controller (ADR-0014). It runs `esptool --chip esp32` identification, then a full 16 MB `read-flash` to `logs/hkl-ea8-factory-<ts>.bin`, then `espefuse summary`. Every esptool step uses `--after no-reset`, so the vendor firmware is not restarted. `--board hkl-ea8` without `--pre-erase` exits 1, since there is no probe yet.
+- `--chip` is now an allowlisted parameter (`esp32s3`, `esp32`); the existing plans are unchanged.
+- The controller and HKL-EA8 backups share `run_factory_backup`. A complete image now gets a `<image>.sha256` file beside it.
+- **Bench, 2026-12-03:**
+  - The owner's board's factory firmware is backed up: 16 MB, 1527 s, plaintext (no flash encryption or secure boot), SHA-256 in `hardware/main-controller/reference/README.md`.
+  - It is an Arduino-ESP32 2.0.x build (ESP-IDF v4.4.7) on the default 4 MB partition table.
+  - The first run showed that the ESP32 ROM lacks `get-security-info`, so the step was removed from the plan.
+- The `.sha256` file is now written with an LF line ending; on Windows it had CRLF, which `sha256sum -c` rejects.
+
+## HKL-EA8 bring-up probe (MVP) — 2026-12-04
+- `firmware/hkl_ea8_bringup`: a bench probe for the HKL-EA8 on Arduino-ESP32 3.3.13 (`esp32dev`, 16 MB). The first I2C action after every boot writes `0xFF` (all relays off) to the relay expander. It prints a read-only report: boot record, chip, I2C scan, relay and input ports, ADS1115 registers, MCP4725 status and EEPROM. Commands: `report`, `inputs watch`, `relay off`, `eth`/`eth off`. It never energizes a relay, drives a GPIO, writes the DAC or transmits on RS485.
+- `host_tools/tests/test_hkl_ea8_bringup_policy.py` checks the source: no GPIO calls, I2C writes only in `i2c_bus.cpp` and only all-off or an ADS1115 pointer select, the all-off write first in `setup()`, and a classic ESP32 16 MB target.
+- `ro-tools bringup --board hkl-ea8` without `--pre-erase` now captures the probe report (no DTR/RTS pulse, sends `report`).
+- RS485 check: `rs485 tx <baud> <8N1|8E1>` (send `0x55` for 3 s, count self-heard bytes) and `rs485 echo <baud> <8N1|8E1>`, with the archived Waveshare probe's echo contract so `ro-tools rs485-echo` works unchanged. Only `rs485.cpp` may use UART1; tests check that, the GPIO13/14 pins and the 5 ms echo idle against the host tool.
+- **Bench, 2026-12-04:** flashed over the vendor firmware. I2C found exactly 0x24, 0x26, 0x48 and 0x60; the all-off write was acknowledged and read back `0xFF`. The MCP4725 EEPROM holds mid-scale, so `DAC1` is not 0 V at power-up. The CH340 auto-reset works. `rs485 tx` at 9600 8N1 and 19200 8E1: the UART ran at the set rate and the board heard none of its own transmission.
+- **RS485 bench, 2026-12-04, FTDI USB-RS485 adapter:** every `rs485 tx` byte reached the adapter (A/B labels match); `ro-tools rs485-echo --frames 500 --adapter-echo no` passed at 9600 8N1 and 19200 8E1 (500/500, 0 UART errors). The transceiver drives a `0x00` onto the bus whenever GPIO13 is released, so the probe now opens UART1 idle at boot (19200 8E1) and ends it only to change settings; a test checks this.
+- RS485 beacon: from boot the probe sends a 24-byte frame every second at 19200 8E1 (`F8 B5`, reset reason, sequence, uptime, free heap, period, test pattern, CRC-16/Modbus). It pauses while `rs485 tx`/`echo` runs; `rs485 beacon on [ms] | off` changes it. The first byte is a reserved Modbus address. The report shows the beacon state; `ch340_auto_reset` left `report.not_covered`.
+- `ro-tools rs485-monitor`: passive listener for the beacon, meant to run in the background. It logs every beacon and warns about missed beacons, resets, silences and junk bursts, and writes `logs/rs485-monitor-<ts>.{log,json}`. A test checks that the firmware and the host tool agree on the frame layout.
+- **Beacon bench, 2026-12-04:** 1 s beacons arrived 957-1034 ms apart, none missed. A 9600-baud `rs485 tx` showed up as one junk burst and a silence. An RTS reset showed one `0x00`, then sequence 0 at 19 ms uptime, reset reason `poweron`.

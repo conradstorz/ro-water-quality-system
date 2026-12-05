@@ -50,12 +50,13 @@
   - Firmware must read back every relay write and treat any I2C error as a fault that inhibits production.
   - The expansion connectors stay empty.
 - **Runtime (ADR-0007) is unchanged:** C++ on Arduino-ESP32 ≥ 3.0 with PlatformIO, on the pinned pioarduino platform.
-  - The controller build targets a classic ESP32 (board definition TBD, not yet built).
+  - The controller build targets a classic ESP32. The bring-up probe builds with `board = esp32dev` and a 16 MB flash override; the runtime's board definition is still TBD.
   - The vendor targets Arduino-ESP32 2.0.17 and a third-party PCF8574 library. Neither is adopted, and vendor code stays reference only.
   - The Arduino 3.x Ethernet API differs from the vendor demo's 2.0.x calls.
 - **RS485:**
   - The board's MS2548 transceiver uses automatic direction control and is not isolated.
   - Its 120 Ω termination (R71) and bias resistors appear to be permanently fitted, and it has no reference terminal. The trunk GND comes from the power-input GND (WIRING.md section 3).
+  - Bench 2026-12-04: echo test passed at 9600 8N1 and 19200 8E1, no self-echo. The transceiver drives the bus whenever GPIO13 is released (reset, boot, UART stopped), so the runtime opens UART1 early in `setup()` and never stops or reconfigures it; nodes discard the one garbage character a controller reset puts on the bus (Modbus RTU framing).
   - The controller is at the head of the chain, so a fixed termination there agrees with ADR-0008 and ADR-0012. ADR-0012's optional controller-end bias is probably unnecessary; decide after the Stage D idle-bus check.
 - **Power:**
   - The board accepts DC 12 V or 24 V (vendor; no range published). ADR-0013's "controller accepts 7-36 V" is replaced by this.
@@ -63,7 +64,7 @@
 - **Host tools:**
   - `ro-tools bringup --board controller` and `ro-tools rs485-echo` target the archived Waveshare probe.
   - The controller pre-erase plan is hard-coded for an ESP32-S3 (`--chip esp32s3`), so it cannot back up this board.
-  - A backup and bring-up path for the HKL-EA8 is follow-up work: chip `esp32`, 16 MB flash (measured), CH340 port.
+  - A backup and bring-up path for the HKL-EA8 is follow-up work: chip `esp32`, 16 MB flash (measured), CH340 port. Done: `ro-tools bringup --board hkl-ea8 --pre-erase` backed up the factory image (2026-12-03), and the bring-up probe `firmware/hkl_ea8_bringup` (`board = esp32dev`, 16 MB) replaced the vendor firmware (2026-12-04).
 - **Documentation:**
   - ADR-0001's title and text name an ESP32-S3; read them as "the main controller" (amended by this ADR).
   - `README.md`, the implementation brief, the Modbus spec and the TODO list are updated to name a classic ESP32 controller.

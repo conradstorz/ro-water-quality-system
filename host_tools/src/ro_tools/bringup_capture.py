@@ -1,16 +1,18 @@
 """Capture and parse the bring-up probe output.
 
-Two boards: the sensor node (``firmware/bringup``, CH343 "COM" port) and the
-archived Waveshare main-controller board
+Boards: the sensor node (``firmware/bringup``, CH343 "COM" port), the archived
+Waveshare main-controller board
 (``archive/waveshare-esp32-s3-eth-8di-8ro/firmware/controller_bringup``,
-native USB CDC). Both probes print the same ``PROBE <section>.<key>=<value>`` grammar.
+native USB CDC), and the HKL-EA8 main controller (ADR-0014; classic ESP32, CH340
+port; pre-erase backup only, no probe yet). Both probes print the same
+``PROBE <section>.<key>=<value>`` grammar.
 
 Two modes:
 
 * **pre-erase**: run a fixed set of *read-only* ``esptool`` / ``espefuse`` commands
   against the board (still holding its factory firmware) and save their output. For
-  the controller this includes a full 16 MB ``read-flash`` backup of the shipped
-  image. A hard allowlist refuses every write, erase, burn or RAM-load command.
+  the controllers this includes a full 16 MB ``read-flash`` backup of the shipped
+  image, with a ``.sha256`` file beside it. A hard allowlist refuses every write, erase, burn or RAM-load command.
 * **capture**: read the probe's serial output until ``PROBE report.end`` (or a
   timeout), save the raw log and a JSON file of the parsed ``PROBE`` key/values.
 
@@ -19,6 +21,7 @@ The parser records raw evidence only; it draws no conclusion about the board.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -59,6 +62,9 @@ _ALLOWED: dict[str, frozenset[str]] = {"esptool": ESPTOOL_ALLOWED, "espefuse": E
 #: esptool v5 ``--after`` values that may be passed (espefuse has no ``--after``).
 #: ``no-reset`` keeps the chip in the ROM bootloader between commands.
 AFTER_ALLOWED: frozenset[str] = frozenset({"no-reset", "hard-reset"})
+#: esptool/espefuse ``--chip`` values that may be passed: the sensor node and the archived
+#: Waveshare controller (ESP32-S3), and the HKL-EA8 controller (classic ESP32).
+CHIPS_ALLOWED: frozenset[str] = frozenset({"esp32s3", "esp32"})
 #: Substrings that are refused anywhere in an argument list (defence in depth).
 _FORBIDDEN_FRAGMENTS: tuple[str, ...] = (
     "write",
@@ -90,6 +96,9 @@ PRE_ERASE_PLAN: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 #: Archived Waveshare controller module flash size (ESP32-S3-WROOM-1U-N16R8, vendor data).
 #: The pre-erase plan below is ESP32-S3 only; it cannot back up the HKL-EA8 (ADR-0014).
 CONTROLLER_FLASH_SIZE = 0x1000000
+#: HKL-EA8 module flash size: 16 MB, measured by ``esptool flash-id`` on 2026-12-03
+#: (manufacturer 0x20, device 0x4018; ``hardware/main-controller/reference/README.md``).
+HKL_EA8_FLASH_SIZE = 0x1000000
 #: Subprocess timeout for ordinary commands, in seconds.
 COMMAND_TIMEOUT_S = 120.0
 #: Subprocess timeout for ``read-flash`` (16 MB; slow on a UART bridge), in seconds.
@@ -142,6 +151,7 @@ def build_command(
     args: Sequence[str] = (),
     executable: str | None = None,
     after: str | None = None,
+    chip: str = "esp32s3",
 ) -> list[str]:
     """Build an argument vector for an allowlisted command.
 
@@ -152,10 +162,14 @@ def build_command(
     :param executable: Executable path; defaults to ``tool``.
     :param after: esptool ``--after`` value from :data:`AFTER_ALLOWED`, or ``None``
         for esptool's default.
+    :param chip: ``--chip`` value from :data:`CHIPS_ALLOWED`.
     :returns: Argument vector for :func:`subprocess.run`.
-    :raises ForbiddenCommandError: If the command or the ``--after`` value is not allowed.
+    :raises ForbiddenCommandError: If the command, the ``--after`` value or the chip is
+        not allowed.
     """
     check_command(tool, subcommand, args)
+    if chip not in CHIPS_ALLOWED:
+        raise ForbiddenCommandError(f"--chip {chip!r} not allowed")
     sub = normalize_subcommand(subcommand)
     exe = executable or tool
     if after is not None and (tool != "esptool" or sub == "version" or after not in AFTER_ALLOWED):
@@ -163,7 +177,7 @@ def build_command(
     if sub == "version":
         return [exe, sub]
     options = ["--after", after] if after is not None else []
-    return [exe, "--chip", "esp32s3", "--port", port, *options, sub, *args]
+    return [exe, "--chip", chip, "--port", port, *options, sub, *args]
 
 
 Runner = Callable[[list[str]], tuple[int, str]]
@@ -253,19 +267,79 @@ def controller_pre_erase_plan(
     )
 
 
-def run_controller_pre_erase(
+def hkl_ea8_pre_erase_plan(
+    bin_path: Path,
+) -> tuple[tuple[str, str, tuple[str, ...], str | None], ...]:
+    """Return the read-only pre-erase plan for the HKL-EA8 main controller (ADR-0014).
+
+    The board is entered into the ROM bootloader by hand (hold ``DL``, press and release
+    ``RES``, release ``DL``) with the DC input powered: USB gives it no power. Every
+    esptool step runs with ``--after no-reset``, so the chip stays in the bootloader and
+    the vendor firmware, which cycles the relays at start-up, is never restarted. The
+    full ``read-flash`` runs straight after identification, before ``espefuse summary``,
+    so the backup does not depend on what espefuse does to the chip afterwards.
+
+    :param bin_path: Host file for the full flash backup.
+    :returns: ``(tool, sub-command, args, after)`` steps.
+    """
+    return (
+        ("esptool", "version", (), None),
+        ("esptool", "chip-id", (), "no-reset"),
+        ("esptool", "read-mac", (), "no-reset"),
+        ("esptool", "flash-id", (), "no-reset"),
+        ("esptool", "read-flash-status", (), "no-reset"),
+        # No get-security-info: the classic ESP32 ROM does not implement it (bench
+        # 2026-12-03, "FF00: Command not implemented"); espefuse summary covers it.
+        (
+            "esptool",
+            "read-flash",
+            ("0", hex(HKL_EA8_FLASH_SIZE), str(bin_path)),
+            "no-reset",
+        ),
+        ("espefuse", "summary", (), None),
+    )
+
+
+def write_sha256(path: Path) -> Path:
+    """Write ``<path>.sha256`` in ``sha256sum`` format and return its path.
+
+    :param path: File to hash.
+    :returns: Path of the written checksum file.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    sha_path = path.with_name(path.name + ".sha256")
+    # newline="\n": sha256sum -c rejects a CRLF line (the file name would end in \r).
+    sha_path.write_text(f"{digest.hexdigest()}  {path.name}\n", encoding="utf-8", newline="\n")
+    return sha_path
+
+
+def run_factory_backup(
     port: str,
+    plan_for: Callable[[Path], Sequence[PlanStep]],
+    *,
+    chip: str,
+    flash_size: int,
+    prefix: str,
     log_dir: Path = DEFAULT_LOG_DIR,
     runner: Runner | None = None,
     executables: dict[str, str] | None = None,
 ) -> tuple[Path, Path, bool]:
-    """Run the controller's read-only pre-erase plan, including the factory backup.
+    """Run a read-only pre-erase plan that includes a full factory-image backup.
 
     The backup counts as complete only if every step exited 0 and the image is exactly
-    :data:`CONTROLLER_FLASH_SIZE` bytes. A failed or wrong-sized image is moved to
-    ``<name>.bin.partial`` (never deleted) so it cannot be mistaken for the backup.
+    ``flash_size`` bytes; then ``<image>.sha256`` is written beside it. A failed or
+    wrong-sized image is moved to ``<name>.bin.partial`` (never deleted) so it cannot be
+    mistaken for the backup.
 
-    :param port: Serial port of the board's native USB port.
+    :param port: Serial port.
+    :param plan_for: Builds the plan from the image path.
+    :param chip: ``--chip`` value from :data:`CHIPS_ALLOWED`.
+    :param flash_size: Expected image size in bytes.
+    :param prefix: File-name prefix: ``<prefix>-preerase-<ts>.log``,
+        ``<prefix>-factory-<ts>.bin``.
     :param log_dir: Output directory (its path must not contain a forbidden fragment
         such as ``write`` or ``erase``: the backup path is an esptool argument).
     :param runner: Command runner (injected by tests); defaults to :mod:`subprocess`.
@@ -274,29 +348,88 @@ def run_controller_pre_erase(
     """
     log_dir.mkdir(parents=True, exist_ok=True)
     ts = timestamp()
-    out = log_dir / f"controller-preerase-{ts}.log"
-    bin_path = log_dir / f"controller-factory-{ts}.bin"
-    plan = controller_pre_erase_plan(bin_path)
-    codes = _run_plan(port, plan, out, runner, executables)
+    out = log_dir / f"{prefix}-preerase-{ts}.log"
+    bin_path = log_dir / f"{prefix}-factory-{ts}.bin"
+    plan = plan_for(bin_path)
+    codes = _run_plan(port, plan, out, runner, executables, chip=chip)
     read_code = next(c for step, c in zip(plan, codes, strict=True) if step[1] == "read-flash")
     size = bin_path.stat().st_size if bin_path.is_file() else None
-    image_ok = read_code == 0 and size == CONTROLLER_FLASH_SIZE
+    image_ok = read_code == 0 and size == flash_size
     if not image_ok:
         logger.error(
             "factory backup INCOMPLETE (read-flash exit {}, {} of {} bytes): do NOT erase the board",
             read_code,
             size,
-            CONTROLLER_FLASH_SIZE,
+            flash_size,
         )
         if bin_path.exists():
             partial = bin_path.with_name(bin_path.name + ".partial")
             bin_path.rename(partial)
             logger.warning("moved incomplete image to {}", partial)
-    elif any(codes):
+        return out, bin_path, False
+    sha_path = write_sha256(bin_path)
+    if any(codes):
         logger.error("a pre-erase step failed (see {}); backup image kept", out)
     else:
-        logger.info("factory backup complete: {} ({} bytes)", bin_path, size)
-    return out, bin_path, image_ok and not any(codes)
+        logger.info("factory backup complete: {} ({} bytes), checksum {}", bin_path, size, sha_path)
+    return out, bin_path, not any(codes)
+
+
+def run_controller_pre_erase(
+    port: str,
+    log_dir: Path = DEFAULT_LOG_DIR,
+    runner: Runner | None = None,
+    executables: dict[str, str] | None = None,
+) -> tuple[Path, Path, bool]:
+    """Run the archived Waveshare controller's read-only pre-erase plan and backup.
+
+    See :func:`run_factory_backup`; chip ``esp32s3``, files ``controller-*``.
+
+    :param port: Serial port of the board's native USB port.
+    :param log_dir: Output directory.
+    :param runner: Command runner (injected by tests).
+    :param executables: Optional executable overrides.
+    :returns: ``(command log path, factory image path, backup complete)``.
+    """
+    return run_factory_backup(
+        port,
+        controller_pre_erase_plan,
+        chip="esp32s3",
+        flash_size=CONTROLLER_FLASH_SIZE,
+        prefix="controller",
+        log_dir=log_dir,
+        runner=runner,
+        executables=executables,
+    )
+
+
+def run_hkl_ea8_pre_erase(
+    port: str,
+    log_dir: Path = DEFAULT_LOG_DIR,
+    runner: Runner | None = None,
+    executables: dict[str, str] | None = None,
+) -> tuple[Path, Path, bool]:
+    """Run the HKL-EA8 controller's read-only pre-erase plan and factory backup.
+
+    See :func:`hkl_ea8_pre_erase_plan` and :func:`run_factory_backup`; chip ``esp32``,
+    files ``hkl-ea8-*``.
+
+    :param port: Serial port of the board's CH340 (DC input powered, chip in download mode).
+    :param log_dir: Output directory.
+    :param runner: Command runner (injected by tests).
+    :param executables: Optional executable overrides.
+    :returns: ``(command log path, factory image path, backup complete)``.
+    """
+    return run_factory_backup(
+        port,
+        hkl_ea8_pre_erase_plan,
+        chip="esp32",
+        flash_size=HKL_EA8_FLASH_SIZE,
+        prefix="hkl-ea8",
+        log_dir=log_dir,
+        runner=runner,
+        executables=executables,
+    )
 
 
 def _run_plan(
@@ -305,6 +438,7 @@ def _run_plan(
     out: Path,
     runner: Runner | None,
     executables: dict[str, str] | None,
+    chip: str = "esp32s3",
 ) -> list[int]:
     """Run every step of a read-only plan and write the combined output to ``out``.
 
@@ -313,6 +447,7 @@ def _run_plan(
     :param out: Log file to write.
     :param runner: Command runner; defaults to :mod:`subprocess`.
     :param executables: Optional executable overrides.
+    :param chip: ``--chip`` value from :data:`CHIPS_ALLOWED`.
     :returns: Exit code of each step, in plan order (``-1`` if it could not be run).
     """
     run = runner or _subprocess_runner
@@ -323,7 +458,7 @@ def _run_plan(
         tool, sub, args = step[0], step[1], step[2]
         after = step[3] if len(step) > 3 else None
         exe = exes.get(tool) or shutil.which(tool) or tool
-        argv = build_command(tool, port, sub, args, executable=exe, after=after)
+        argv = build_command(tool, port, sub, args, executable=exe, after=after, chip=chip)
         logger.info("running: {}", " ".join(argv))
         try:
             code, text = run(argv)
