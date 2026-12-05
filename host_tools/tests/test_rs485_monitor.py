@@ -1,4 +1,4 @@
-"""Passive RS485 beacon monitor (``ro-tools rs485-monitor``): parser, stats, CLI."""
+"""Passive RS485 monitor (``ro-tools rs485-monitor``): beacon frames, parser, stats, CLI."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def test_any_single_bit_error_is_rejected(pos, bit):
 
 
 def _feed_all(chunks: list[bytes]) -> list[mon.Event]:
-    parser = mon.BeaconParser()
+    parser = mon.FrameParser()
     events: list[mon.Event] = []
     for i, c in enumerate(chunks):
         events += parser.feed(c, float(i))
@@ -76,48 +76,50 @@ def test_parser_finds_every_beacon_whatever_the_chunking(junk, cuts):
     points = sorted({min(c, len(stream)) for c in cuts})
     chunks = [stream[a:b] for a, b in zip([0, *points], [*points, len(stream)], strict=True)]
     events = _feed_all(chunks)
-    got = [e.beacon for e in events if isinstance(e, mon.BeaconEvent)]
+    got = [e.frame for e in events if isinstance(e, mon.FrameEvent)]
     assert got == beacons
     junk_out = b"".join(e.data for e in events if isinstance(e, mon.JunkEvent))
     # All junk is reported, except a tail that could still start a beacon (held back).
     expected = b"".join(junk)
     held = expected[len(junk_out) :]
     assert expected.startswith(junk_out)
-    assert held == b"" or (held[:1] == b"\xf8" and len(held) < mon.FRAME_LEN)
+    assert held == b"" or (
+        held[:1] == b"\xf8" and len(held) < max(mon.FRAME_LEN, mon.INPUT_FRAME_LEN)
+    )
 
 
 def test_corrupted_beacon_does_not_hide_the_next():
     bad = bytearray(mon.encode_beacon(_beacon(1)))
     bad[10] ^= 0xFF
     events = _feed_all([bytes(bad) + mon.encode_beacon(_beacon(2))])
-    assert [type(e) for e in events] == [mon.JunkEvent, mon.BeaconEvent]
+    assert [type(e) for e in events] == [mon.JunkEvent, mon.FrameEvent]
     assert events[0].data == bytes(bad)
-    assert events[1].beacon.seq == 2
+    assert events[1].frame.seq == 2
 
 
 def _run_stats(events: list[mon.Event]) -> tuple[mon.MonitorStats, list[str]]:
     stats = mon.MonitorStats()
     notes: list[str] = []
     for e in events:
-        notes += stats.update(e)
+        notes += [n.text for n in stats.update(e)]
     return stats, notes
 
 
 def test_stats_clean_run():
-    stats, notes = _run_stats([mon.BeaconEvent(float(i), _beacon(i)) for i in range(5)])
+    stats, notes = _run_stats([mon.FrameEvent(float(i), _beacon(i)) for i in range(5)])
     assert notes == []
-    assert stats.beacons == 5 and stats.clean
+    assert stats.frames == 5 and stats.clean
     assert stats.to_dict()["interval_ms"] == {"min": 1000.0, "max": 1000.0, "mean": 1000.0}
 
 
 def test_stats_leadin_junk_is_not_an_error():
-    stats, notes = _run_stats([mon.JunkEvent(0.0, b"\x12\x34"), mon.BeaconEvent(1.0, _beacon(0))])
+    stats, notes = _run_stats([mon.JunkEvent(0.0, b"\x12\x34"), mon.FrameEvent(1.0, _beacon(0))])
     assert stats.leadin_bytes == 2 and stats.junk_bytes == 0 and stats.clean
     assert notes == []
 
 
 def test_stats_missed_and_silence():
-    stats, notes = _run_stats([mon.BeaconEvent(0.0, _beacon(0)), mon.BeaconEvent(4.0, _beacon(4))])
+    stats, notes = _run_stats([mon.FrameEvent(0.0, _beacon(0)), mon.FrameEvent(4.0, _beacon(4))])
     assert stats.missed == 3 and stats.silences == 1 and not stats.clean
     assert any("missed 3" in n for n in notes) and any("silence" in n for n in notes)
 
@@ -125,9 +127,9 @@ def test_stats_missed_and_silence():
 def test_stats_reset_with_reset_glitch():
     stats, notes = _run_stats(
         [
-            mon.BeaconEvent(0.0, _beacon(41)),
+            mon.FrameEvent(0.0, _beacon(41)),
             mon.JunkEvent(0.5, b"\x00"),
-            mon.BeaconEvent(1.0, _beacon(0, reason=2)),
+            mon.FrameEvent(1.0, _beacon(0, reason=2)),
         ]
     )
     assert stats.resets == 1 and stats.missed == 0
@@ -171,10 +173,10 @@ def test_run_monitor_stops_after_duration_and_summarizes():
         port,
         duration_s=2.0,
         summary_every_s=0.5,
-        on_summary=lambda s: summaries.append(s.beacons),
+        on_summary=lambda s: summaries.append(s.frames),
         clock=port.clock,
     )
-    assert stats.beacons == 3 and stats.clean
+    assert stats.frames == 3 and stats.clean
     assert summaries and summaries[-1] == 3
     assert port.t == pytest.approx(2.0)
 
@@ -195,7 +197,7 @@ def test_cli_rs485_monitor_writes_log_and_json(tmp_path, monkeypatch, extra, sta
     assert port.closed
     (summary,) = tmp_path.glob("rs485-monitor-*.json")
     doc = json.loads(summary.read_text(encoding="utf-8"))
-    assert doc["beacons"] == 2 and doc["baud"] == 19200 and doc["format"] == "8E1"
+    assert doc["frames"] == 2 and doc["baud"] == 19200 and doc["format"] == "8E1"
     assert doc["junk_bytes"] == len(extra)
     (log,) = tmp_path.glob("rs485-monitor-*.log")
     assert "beacon seq=1" in log.read_text(encoding="utf-8")
@@ -211,9 +213,9 @@ def test_cli_rs485_monitor_serial_error(tmp_path, monkeypatch):
 
 
 def test_stats_junk_burst_gives_two_warnings_not_one_per_read():
-    events: list[mon.Event] = [mon.BeaconEvent(0.0, _beacon(0))]
+    events: list[mon.Event] = [mon.FrameEvent(0.0, _beacon(0))]
     events += [mon.JunkEvent(0.1 * i, b"f" * 100) for i in range(1, 31)]
-    events.append(mon.BeaconEvent(4.0, _beacon(1)))
+    events.append(mon.FrameEvent(4.0, _beacon(1)))
     stats, notes = _run_stats(events)
     junk_notes = [n for n in notes if "junk" in n]
     assert len(junk_notes) == 2

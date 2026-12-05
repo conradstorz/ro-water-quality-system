@@ -291,8 +291,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "rs485-monitor",
-        help="listen (never transmit) for the HKL-EA8 probe's RS485 beacon; report missed"
-        " beacons, resets, silences and junk bytes",
+        help="listen (never transmit) for HKL-EA8 RS485 frames (probe beacon, input monitor);"
+        " report input changes, missed frames or changes, resets, silences and junk bytes",
     )
     p.add_argument("--port", required=True, metavar="DEVICE", help="USB-RS485 adapter, e.g. COM3")
     p.add_argument("--baud", type=_positive_int, default=rs485_monitor.DEFAULT_BAUD, metavar="B")
@@ -975,13 +975,14 @@ def _cmd_rs485_echo(args: argparse.Namespace) -> int:
 
 
 def _cmd_rs485_monitor(args: argparse.Namespace) -> int:
-    """Listen for the probe's RS485 beacon.
+    """Listen for the HKL-EA8 bench firmware's RS485 frames.
 
     Writes ``<logs>/rs485-monitor-<ts>.log`` (every beacon and event) and ``.json``
     (the summary, rewritten every ``--summary-every`` seconds and at the end).
 
     :param args: Parsed arguments.
-    :returns: 0 if beacons arrived with none missed and no junk bytes, 1 otherwise,
+    :returns: 0 if frames arrived with no missed frame or input change, no junk bytes
+        and no input read fault reported, 1 otherwise,
         2 on a serial error.
     """
     args.logs.mkdir(parents=True, exist_ok=True)
