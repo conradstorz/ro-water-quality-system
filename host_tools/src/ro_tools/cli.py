@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 from loguru import logger
 
-from ro_tools import bringup_capture, codegen, rs485_echo, schema
+from ro_tools import bringup_capture, codegen, rs485_echo, rs485_monitor, schema
 from ro_tools.client import CommsError, ModbusExceptionError, SensorNodeClient
 from ro_tools.generated import registers as reg
 from ro_tools.monitor import OneWireBinding, _slot_unusable_cause, critical_required
@@ -288,6 +288,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="does the adapter hear its own transmission? auto infers it from the replies",
     )
     p.add_argument("--seed", type=int, default=None, help="random seed for reproducible frames")
+
+    p = sub.add_parser(
+        "rs485-monitor",
+        help="listen (never transmit) for the HKL-EA8 probe's RS485 beacon; report missed"
+        " beacons, resets, silences and junk bytes",
+    )
+    p.add_argument("--port", required=True, metavar="DEVICE", help="USB-RS485 adapter, e.g. COM3")
+    p.add_argument("--baud", type=_positive_int, default=rs485_monitor.DEFAULT_BAUD, metavar="B")
+    p.add_argument(
+        "--format", choices=sorted(rs485_echo.FORMATS), default=rs485_monitor.DEFAULT_FORMAT
+    )
+    p.add_argument(
+        "--duration",
+        type=_positive_float,
+        default=None,
+        metavar="S",
+        help="stop after S seconds (default: run until Ctrl-C)",
+    )
+    p.add_argument(
+        "--summary-every",
+        type=_positive_float,
+        default=60.0,
+        metavar="S",
+        help="log a summary and rewrite the JSON file every S seconds",
+    )
+    p.add_argument("--logs", type=Path, default=bringup_capture.DEFAULT_LOG_DIR, metavar="DIR")
     return parser
 
 
@@ -948,6 +974,61 @@ def _cmd_rs485_echo(args: argparse.Namespace) -> int:
     return EXIT_OK if report.all_ok else EXIT_FAIL
 
 
+def _cmd_rs485_monitor(args: argparse.Namespace) -> int:
+    """Listen for the probe's RS485 beacon.
+
+    Writes ``<logs>/rs485-monitor-<ts>.log`` (every beacon and event) and ``.json``
+    (the summary, rewritten every ``--summary-every`` seconds and at the end).
+
+    :param args: Parsed arguments.
+    :returns: 0 if beacons arrived with none missed and no junk bytes, 1 otherwise,
+        2 on a serial error.
+    """
+    args.logs.mkdir(parents=True, exist_ok=True)
+    stem = args.logs / f"rs485-monitor-{bringup_capture.timestamp()}"
+    log_path, json_path = stem.with_suffix(".log"), stem.with_suffix(".json")
+
+    def save(stats: rs485_monitor.MonitorStats) -> None:
+        rs485_monitor.write_summary(
+            stats, json_path, port=args.port, baud=args.baud, fmt=args.format
+        )
+
+    sink = logger.add(log_path, level="DEBUG", encoding="utf-8")
+    try:
+        try:
+            ser = rs485_monitor.open_port(args.port, args.baud, args.format)
+        except OSError as exc:
+            logger.error("serial port {}: {}", args.port, exc)
+            return EXIT_COMMS
+        logger.info(
+            "listening on {} at {} {} (never transmits); log {}",
+            args.port,
+            args.baud,
+            args.format,
+            log_path,
+        )
+        try:
+            stats = rs485_monitor.run_monitor(
+                ser,
+                duration_s=args.duration,
+                summary_every_s=args.summary_every,
+                on_summary=save,
+            )
+        except OSError as exc:
+            logger.error("serial port {}: {}", args.port, exc)
+            return EXIT_COMMS
+        finally:
+            close = getattr(ser, "close", None)
+            if close is not None:
+                close()
+        save(stats)
+        logger.info("final: {}", stats.summary_line())
+        logger.info("summary {}", json_path)
+        return EXIT_OK if stats.clean else EXIT_FAIL
+    finally:
+        logger.remove(sink)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI.
 
@@ -973,6 +1054,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_bringup(args)
         if args.command == "rs485-echo":
             return _cmd_rs485_echo(args)
+        if args.command == "rs485-monitor":
+            return _cmd_rs485_monitor(args)
         return _cmd_publish_status(parser, args)
     finally:
         logger.remove()

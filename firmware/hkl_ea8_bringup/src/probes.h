@@ -37,7 +37,13 @@ void cmd_inputs_watch();
 void cmd_eth();
 void cmd_eth_off();
 
-/* rs485.cpp: on-command RS485 tests on UART1 (the only RS485 transmit) */
+/* rs485.cpp: RS485 on UART1 (the only RS485 transmit): beacon and tests */
 void cmd_rs485(const char *arg);
 /** Open UART1 idle at boot so GPIO13 (TX) holds the transceiver in receive. */
 void rs485_idle_begin();
+/** Start the beacon (one frame per second at 19200 8E1). */
+void rs485_beacon_begin();
+/** Send the beacon when due; called from feed(). Paused while an rs485 test runs. */
+void rs485_service();
+/** Report section: beacon state. */
+void probe_rs485();

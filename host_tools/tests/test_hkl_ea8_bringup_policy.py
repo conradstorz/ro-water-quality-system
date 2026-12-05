@@ -152,3 +152,33 @@ def test_rs485_uart_opened_at_boot_and_never_closed_after_a_test():
     main = _strip_comments(_text("main.cpp"))
     setup = re.search(r"void\s+setup\(\)\s*\{(.*?)\n\}", main, flags=re.DOTALL)
     assert setup and "rs485_idle_begin(" in setup.group(1)
+
+
+def test_rs485_beacon_matches_monitor_and_pauses_for_tests():
+    # ro-tools rs485-monitor decodes the beacon; layout constants must agree.
+    from ro_tools import rs485_monitor
+
+    body = _strip_comments(_text("rs485.cpp"))
+
+    def const(name: str) -> int:
+        m = re.search(rf"\b{name}\s*=\s*(0x[0-9A-Fa-f]+|\d+)", body)
+        assert m, name
+        return int(m.group(1), 0)
+
+    assert bytes([const("kBeaconMagic0"), const("kBeaconMagic1")]) == rs485_monitor.MAGIC
+    assert const("kBeaconMagic0") >= 248  # reserved Modbus address: no node acts on it
+    assert const("kBeaconVersion") == rs485_monitor.VERSION
+    assert const("kBeaconBytes") == rs485_monitor.FRAME_LEN
+    assert const("kBeaconBaud") == rs485_monitor.DEFAULT_BAUD
+    assert re.search(r"kBeaconConfig\s*=\s*SERIAL_8E1\b", body)
+    m = re.search(r"kBeaconPattern\[4\]\s*=\s*\{([^}]*)\}", body)
+    assert m and bytes(int(x, 0) for x in m.group(1).split(",")) == rs485_monitor.PATTERN
+    # The beacon waits while rs485 tx/echo owns UART1.
+    svc = re.search(r"void\s+rs485_service\(\)\s*\{(.*?)\n\}", body, flags=re.DOTALL)
+    assert svc and "s_test_running" in svc.group(1)
+    for fn in ("rs485_echo", "rs485_tx"):
+        f = re.search(rf"void\s+{fn}\([^)]*\)\s*\{{(.*?)\n\}}", body, flags=re.DOTALL)
+        assert f, fn
+        text = f.group(1)
+        assert text.index("s_test_running = true") < text.index("open_uart(")
+        assert "s_test_running = false" in text

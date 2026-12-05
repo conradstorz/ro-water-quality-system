@@ -13,13 +13,15 @@ Values are raw evidence (register bytes, counts, error codes), never conclusions
 ## What it does
 
 - **At boot, before anything else:** starts the I2C bus (GPIO4 SDA, GPIO5 SCL, 100 kHz) and writes `0xFF` to the relay expander (PCF8574, 0x24). The port is active-low, so `0xFF` keeps every relay de-energized. It then reads the port back.
+- **RS485 beacon** from boot: one 24-byte frame per second at 19200 8E1, for `ro-tools rs485-monitor`.
 - **One read-only report** at boot, and again on `report`:
   - boot record: reset reason, strap latch register (raw), the all-off write result and the port read-back;
   - build, chip, MAC, flash size, heap, task-watchdog setup;
   - I2C scan (read-based: a one-byte read at each address, never a write); 0x24, 0x26, 0x48 and 0x60 are expected;
   - relay port levels (0x24) and input levels X1-X8 (0x26; a low bit is an active input);
   - ADS1115 registers 0-3 (only the pointer register is written, to select them);
-  - MCP4725 status, DAC register and EEPROM (a plain read, no write).
+  - MCP4725 status, DAC register and EEPROM (a plain read, no write);
+  - beacon state (`rs485.beacon`: on/off, period, frames sent).
 - **Console commands** (UART0 through the CH340, 115200 8N1):
 
 | Command | Effect |
@@ -31,10 +33,11 @@ Values are raw evidence (register bytes, counts, error codes), never conclusions
 | `eth`, `eth off` | Start the LAN8720 (MDC 23, MDIO 18, clock out on GPIO17, PHY address 0), wait up to 15 s for link and DHCP; stop it. No sockets are opened. |
 | `rs485 tx <baud> <8N1\|8E1>` | Send `0x55` for 3 s on the RS485 port; report bytes sent, self-heard bytes and UART errors |
 | `rs485 echo <baud> <8N1\|8E1>` | Echo mode (see "RS485 tests"); any key exits and prints the counters |
+| `rs485 beacon on [ms]`, `rs485 beacon off` | Beacon every `ms` (100-60000, default 1000) at 19200 8E1, or stop it (see "RS485 beacon") |
 
-**The probe never energizes a relay.** The only value it ever writes to the relay expander is `0xFF`. It configures and drives no GPIO, never writes the DAC and does not touch the buzzer, IR or HMI/1-Wire port. It transmits on RS485 only while an `rs485` command runs; UART1 is open, idle, from boot. `host_tools/tests/test_hkl_ea8_bringup_policy.py` checks the source for all of this.
+**The probe never energizes a relay.** The only value it ever writes to the relay expander is `0xFF`. It configures and drives no GPIO, never writes the DAC and does not touch the buzzer, IR or HMI/1-Wire port. On RS485 it transmits only the beacon (on from boot) and, while `rs485 tx` or `rs485 echo` runs, the test traffic; UART1 is open from boot. `host_tools/tests/test_hkl_ea8_bringup_policy.py` checks the source for all of this.
 
-The report ends with `report.not_covered`, the items firmware cannot see (relay contacts, power-loss release, voltages, terminal labels, CH340 auto-reset).
+The report ends with `report.not_covered`, the items firmware cannot see (relay contacts, power-loss release, voltages, terminal labels).
 
 ## Safety preconditions
 
@@ -70,6 +73,22 @@ The probe console and the RS485 adapter are two different COM ports: the console
 
 **UART1 stays open.** The probe opens UART1 at boot (19200 8E1, idle, nothing sent) and stops it only to change settings. When GPIO13 is released, the transceiver drives the bus: one `0x00` reached the adapter at every UART stop or restart and during a reset. So expect one stray byte when a test changes the baud rate or format.
 
+## RS485 beacon
+
+From boot the probe sends one beacon frame per `period_ms` (default 1000) at 19200 8E1, so a passive monitor on the PC can watch the link while the board is exercised from the console. The beacon pauses while `rs485 tx` or `rs485 echo` runs and resumes afterwards at 19200 8E1 (so a test at other settings ends with one stray `0x00`, see above). `rs485 beacon on 200` speeds it up; `rs485 beacon off` stops it.
+
+A frame is 24 bytes: `F8 B5`, version, reset reason, sequence number (0 at boot), uptime in ms, free heap, period, the test pattern `00 FF 55 AA` and a CRC-16/Modbus. The full layout is in `host_tools/src/ro_tools/rs485_monitor.py`; a test keeps the two in step. `0xF8` is a reserved Modbus address (248-255), so a Modbus device on the bus would not answer a beacon. The bench rule stays: nothing on RS485 but the USB-RS485 adapter.
+
+Run the monitor in its own terminal (stop it before `rs485-echo`, which needs the same port):
+
+```
+uv run ro-tools rs485-monitor --port COM3
+```
+
+It logs every beacon to `logs/rs485-monitor-<ts>.log` and warns about missed beacons, board resets (with the reset reason the new boot reports), silences and junk bytes.
+
+**Result, 2026-12-04:** 1 s beacons arrived 957-1034 ms apart with none missed. `rs485 tx 9600 8N1` showed up as one junk burst (5069 bytes; 0x55 at 9600 reads as 0x66 at 19200) and a 3.2 s silence while the beacon paused. A reset through the CH340's RTS gave one `0x00`, then a beacon with sequence 0 sent 19 ms after boot. That reset reports reason 1 (`poweron`): the ESP32 reports a reset through EN as power-on.
+
 ## Build and flash
 
 Run from PowerShell, not Git Bash (Espressif's `idf_tools.py` refuses MSYS):
@@ -88,7 +107,7 @@ If esptool cannot reset the chip into the bootloader, enter download mode by han
 uv run ro-tools bringup --board hkl-ea8 --port COM8
 ```
 
-The tool never pulses DTR/RTS (the CH340 reset wiring is unverified). It sends `report` and saves `logs/hkl-ea8-bringup-<ts>.log` and `.json`.
+The tool never pulses DTR/RTS (an RTS pulse resets the board through the CH340 auto-reset). It sends `report` and saves `logs/hkl-ea8-bringup-<ts>.log` and `.json`.
 
 ## Restoring the factory firmware
 

@@ -11,7 +11,8 @@
  *  4. Task watchdog (5 s, panic) subscribed for the loop task.
  *
  * The probe never energizes a relay, drives a GPIO or writes the DAC. RS485 is
- * driven only while an ``rs485`` command runs; Ethernet starts only on ``eth``.
+ * driven only by the beacon (rs485.cpp) and while ``rs485 tx``/``rs485 echo`` runs;
+ * Ethernet starts only on ``eth``.
  */
 #include <Arduino.h>
 
@@ -37,7 +38,7 @@ constexpr uint32_t kWdtTimeoutMs = 5000;
 constexpr const char *kNotCovered =
     "relay_no_com_open_at_power_on,relay_release_on_power_loss,relay_state_during_reset,"
     "terminal_labels,i2c_idle_voltage,input_thresholds_and_isolation,"
-    "rs485_termination_bias_polarity,supply_range,ch340_auto_reset";
+    "rs485_termination_bias_polarity,supply_range";
 
 bool s_wdt_subscribed = false;
 esp_err_t s_wdt_config = ESP_OK;
@@ -63,6 +64,7 @@ void run_report() {
     probe_inputs();
     probe_ads1115();
     probe_mcp4725();
+    probe_rs485();
     probe("report.not_covered", "%s", kNotCovered);
     probe("report.end", "%d", s_report_no);
 }
@@ -76,6 +78,7 @@ void cmd_help() {
     say("  eth | eth off   start the LAN8720, wait up to 15 s for link and DHCP; stop");
     say("  rs485 tx <b> <f>    send 0x55 for 3 s at baud b, f = 8N1 or 8E1; count self-heard");
     say("  rs485 echo <b> <f>  echo every received chunk after 5 ms idle; any key exits");
+    say("  rs485 beacon on [ms] | off   beacon frame every ms (default 1000) at 19200 8E1");
     say("this probe never energizes a relay");
 }
 
@@ -180,6 +183,7 @@ void feed() {
     if (s_wdt_subscribed) {
         esp_task_wdt_reset();
     }
+    rs485_service();  // every wait and loop passes here, so the beacon keeps its cadence
 }
 
 void wait_ms(uint32_t ms) {
@@ -214,6 +218,7 @@ void setup() {
     say("ro-hkl-ea8-bringup: bench probe (MVP), not the controller runtime");
     probe("boot.banner", "ro-hkl-ea8-bringup");
     rs485_idle_begin();  // release the bus: an unconfigured GPIO13 makes the transceiver drive
+    rs485_beacon_begin();
     start_watchdog();
     run_report();
     cmd_help();

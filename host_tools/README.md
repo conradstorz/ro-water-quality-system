@@ -45,6 +45,7 @@ uv run ro-tools publish-status (--tcp HOST:PORT | --serial DEVICE) --state NAME 
 ```
 uv run ro-tools bringup --port DEVICE [--board sensor-node|controller|hkl-ea8] [--pre-erase] [--no-reset] [--logs DIR] [--timeout S]
 uv run ro-tools rs485-echo --port DEVICE --baud B [--format 8N1|8E1] [--frames N] [--timeout S] [--adapter-echo auto|yes|no] [--seed N]
+uv run ro-tools rs485-monitor --port DEVICE [--baud B] [--format 8N1|8E1] [--duration S] [--summary-every S] [--logs DIR]
 ```
 
 - `bringup`: capture a bring-up probe report (`PROBE <section>.<key>=<value>` lines) until `PROBE report.end` or `--timeout` (default 120 s), and save the raw log plus a JSON file of the parsed values in `logs/` (repo root). Exit 0 on a complete report, 1 on a partial one, 2 on a serial error.
@@ -64,6 +65,8 @@ uv run ro-tools rs485-echo --port DEVICE --baud B [--format 8N1|8E1] [--frames N
   `uv run ro-tools rs485-echo --port COM8 --baud 19200 --format 8E1 --frames 200`
 
   Adapter self-echo: a 2-wire adapter may hear its own transmission, and the probe replies with the same bytes, so content cannot tell them apart. Byte counts can: an echoing adapter returns each frame twice (or once if the board is silent), a non-echoing one once (or not at all). `--adapter-echo auto` (default) infers the mode from a frame received twice (echoes) or a frame with no bytes at all (does not echo), and strips the echo. If every frame came back exactly once the run is `ambiguous` and fails: confirm with the probe's `echo_rx_bytes` and rerun with `--adapter-echo yes` or `no`.
+- `rs485-monitor`: listen, never transmit, on the PC's USB-RS485 adapter for the beacon the HKL-EA8 probe sends (default one frame per second at 19200 8E1; `rs485 beacon on [ms] | off` on the probe console). Meant to run in the background, in its own terminal, while the probe is exercised. It logs a WARNING for each missed beacon (sequence jump), board reset (sequence restarts; the beacon carries the reset reason), silence (no beacon for more than two periods plus 0.5 s) and junk (bytes that are not a valid beacon, with their hex). Every `--summary-every` seconds (default 60) it logs a summary line and rewrites `logs/rs485-monitor-<ts>.json`; every beacon goes to `logs/rs485-monitor-<ts>.log`. It stops after `--duration` seconds or on Ctrl-C. Exit 0 if beacons arrived with none missed and no junk bytes (junk before the first beacon does not count: the monitor may start mid-frame); 1 otherwise; 2 on a serial error. Stop it before `rs485-echo`: both need the adapter's port. Beacon layout: `host_tools/src/ro_tools/rs485_monitor.py`.
+  `uv run ro-tools rs485-monitor --port COM3`
 
 ## 1-Wire device names
 
