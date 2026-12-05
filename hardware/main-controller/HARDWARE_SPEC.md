@@ -26,7 +26,7 @@ The relays and inputs sit behind two PCF8574 I2C expanders (0x24 and 0x26) on GP
 5. I2C and 1-Wire pull-up voltages.
 6. RS485 termination, bias and polarity.
 7. Supply range.
-8. CH340 auto-reset, firmware flashing and recovery.
+8. Firmware recovery (restore the factory image). CH340 auto-reset and flashing work (2026-12-04).
 9. Relay derating for motor and inductive loads.
 10. Safety approvals.
 

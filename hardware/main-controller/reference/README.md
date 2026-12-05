@@ -55,9 +55,30 @@ The PCF8574 and ADS1115 datasheets are already in `hardware/sensor-node/datashee
 
 **USB has no power path.** With a USB-A to USB-C cable and no DC supply, the board shows no sign of power and Windows sees no device. Two cables were tried, and the owner reports there is no power path from USB to the ESP32 (O). With the DC input powered, the CH340 enumerates (B). So the CH340 is powered from the board's own rail, and **flashing needs DC power**. The power and USB circuits are not in the schematic (S).
 
-**Download mode works.** Hold `DL`, press and release `RES`, release `DL`; esptool then connects (B). Whether esptool's automatic reset (DTR/RTS) works has not been tested.
+**Download mode works.** Hold `DL`, press and release `RES`, release `DL`; esptool then connects (B).
 
-**Shipped firmware.** At power-up it switches the relays on in sequence and sounds the buzzer (O). What the firmware is, and what else it does, is unknown. It has not been backed up yet: the 2026-12-03 attempt used `ro-tools bringup --pre-erase`, which is hard-coded for an ESP32-S3 and stopped before reading.
+**The CH340 auto-reset works (B, 2026-12-04).** With the probe running, `pio run -t upload` entered the ROM bootloader with no button pressed, and esptool's RTS reset afterwards started the app. So DTR/RTS reach GPIO0 and EN, and opening the port with DTR or RTS asserted can reset the board. `ro-tools bringup --board hkl-ea8` keeps both released.
+
+**Shipped firmware.** At power-up it switches the relays on in sequence and sounds the buzzer (O). What else it does is unknown.
+
+**Backed up 2026-12-03 (B)** with `ro-tools bringup --board hkl-ea8 --pre-erase`:
+- **Image:** `logs/hkl-ea8-factory-20261203-204615.bin`, 16,777,216 bytes, read in 1527 s at 115200 baud. SHA-256 `f0b69f801624e9104e96d593991b693f5a89ab803b8067db9f6bbc1740679fc5`.
+- **Not in git:** `logs/` is ignored. Keep the image and its `.sha256` file outside the repository.
+- **Restorable:** `FLASH_CRYPT_CNT = 0`, `ABS_DONE_0` and `ABS_DONE_1` are false, `JTAG_DISABLE` is false. Flash is not encrypted and secure boot is off, so the image is plaintext and can be written back to restore the factory state.
+- **Contents:**
+  - bootloader at 0x1000;
+  - Arduino's default 4 MB partition table (nvs, otadata, app0 and app1 at 1.25 MB each, spiffs, coredump), so only the first 4 MB of the 16 MB flash is partitioned;
+  - `app0` holds an Arduino build (`arduino-lib-builder`, ESP-IDF v4.4.7, built 2024-03-05, which is the Arduino-ESP32 2.0.x line);
+  - `app1` is empty.
+- esptool's `get-security-info` is not implemented by the ESP32 ROM; the eFuse summary covers the same flags.
+
+**Bring-up probe, 2026-12-04 (B).** `firmware/hkl_ea8_bringup` (MVP) was flashed, replacing the vendor firmware. Capture: `ro-tools bringup --board hkl-ea8`, log `logs/hkl-ea8-bringup-20261204-160729.log`. Nothing was connected to any terminal.
+- **I2C bus:** a read-based scan of 0x08-0x77 found exactly 0x24, 0x26, 0x48 and 0x60, the four devices the sources name.
+- **Relays:** the boot-time all-off write (`0xFF` to 0x24) was acknowledged about 15 ms after reset, and the port read back `0xFF`.
+- **Inputs:** 0x26 reads `0xFF` with nothing connected (no input active).
+- **ADS1115:** registers at their power-on defaults (config `0x8583`, thresholds `0x8000`/`0x7FFF`).
+- **MCP4725:** status shows a power-on reset; the DAC register and the EEPROM both hold code 2048 (mid-scale) with normal output (power-down bits 0). **So DAC1 is not 0 V at power-up.** With the 5 V supply and the gain-2 stage drawn (S), it would sit near 5 V. Not measured. Leave `DAC1` unconnected.
+- **Chip:** 16 MB flash detected, no PSRAM, 240 MHz. The build's prebuilt sdkconfig reports a 4 MB flash size; the app partition fits in 4 MB, so this does not matter for the probe.
 
 ## ESP32 pin map
 
@@ -166,6 +187,15 @@ The ADS1115 runs from 5 V (S). None of these channels is part of the RO design (
 | Isolation | None drawn: the transceiver runs from the board's own 5 V | S |
 | Rate | Up to 115200 bit/s | V |
 
+**Bench, 2026-12-04 (B), nothing connected to P12:** the probe's `rs485 tx` sent `0x55` for 3 s on UART1 (GPIO13 TX, GPIO14 RX).
+- 9600 8N1: 3040 bytes accepted, 0 heard back, 0 UART errors. 19200 8E1: 5376 bytes, 0 heard back, 0 errors. The byte counts match the line rate for 3 s plus the UART buffers, so the UART ran at the set rate.
+- **The board does not hear its own transmission.** That suggests the MS2548's receiver is disabled while it drives, which would mean a Modbus master on this board needs no echo stripping.
+
+**Bench, 2026-12-04 (B), with the PC's USB-RS485 adapter** (FTDI FT232R, COM3) on P12 and nothing else on the bus:
+- **Board to PC:** during `rs485 tx` the adapter received every byte: 3040 of 3040 `0x55` at 9600 8N1 and 5376 of 5376 at 19200 8E1. **The P12 `A`/`B` labels match the adapter's A/B.**
+- **Both directions:** `rs485 echo` with `ro-tools rs485-echo --frames 500 --adapter-echo no` passed at both test points: 500 of 500 frames, board RX = TX (10109 and 10404 bytes), 0 UART errors, 0 self-heard. Round trip 24-76 ms, mostly PC-side USB latency. This adapter does not hear its own transmission: in the first run every frame came back exactly once, and the one-way test had shown those copies were the board's.
+- **The board drives the bus whenever GPIO13 is not driven high.** One `0x00` reached the adapter at every UART1 stop or restart, and one during an ESP32 reset and boot. With UART1 open, TX idles high and the transceiver stays in receive. So the auto-direction circuit treats a released or low DI as data and drives a "0" until the UART takes the pin. How long the bus stays driven during a reset is not measured (scope or meter).
+
 ## Ethernet, Wi-Fi, Bluetooth
 
 - **Ethernet:** LAN8720A PHY over RMII to an RJ45 jack with magnetics, 10/100 Mbit/s (V, S).
@@ -231,7 +261,7 @@ These bear on `docs/safety/SAFETY_REQUIREMENTS.md` and on AGENTS.md rule 3.
    - The product document says the relays "adopt magnetic latching technology" (V).
    - The schematic shows single-coil relays driven continuously from 12 V through the Darlington array, which is how a non-latching relay is driven (S).
    - Bench check, with no load: energize a relay, remove DC power, and confirm NO-COM opens.
-5. **RS485 is not isolated** and has no reference terminal. Its 120 Ω termination and bias resistors appear to be always fitted. See WIRING.md section 3.
+5. **RS485 is not isolated** and has no reference terminal. Its 120 Ω termination and bias resistors appear to be always fitted. See WIRING.md section 3. **The board drives the bus while GPIO13 is released** (reset, boot, UART stopped; bench 2026-12-04): firmware must open UART1 early in boot and never stop it, and the nodes must tolerate one garbage character when the controller resets.
 6. **The board uses strapping pins:** GPIO12 (buzzer), GPIO15 (HMI/1-Wire), GPIO5 (SCL), GPIO2 and GPIO0.
    - A device on the HMI port that pulls GPIO15 low at reset only silences the ROM boot log.
    - Anything that holds GPIO12 high at reset selects a 1.8 V flash supply and stops the boot (ESP32 datasheet).
@@ -245,7 +275,8 @@ These bear on `docs/safety/SAFETY_REQUIREMENTS.md` and on AGENTS.md rule 3.
 - I2C idle voltage, and which pull-ups are fitted.
 - RS485 bias resistor values, and the measured termination.
 - Supply input range, power circuit, and the 12 V rail source.
-- CH340 auto-reset behaviour.
-- What the shipped firmware does; take a backup before erasing.
+- What the shipped firmware does (backed up 2026-12-03, replaced 2026-12-04; not analysed).
+- `DAC1` voltage at power-up (the MCP4725 EEPROM holds mid-scale).
+- How long the RS485 bus is driven to "0" during an ESP32 reset and boot (GPIO13 released).
 - Where the GPIO2 and GPIO34/35/36/39 nets go.
 - Safety approvals: none stated.

@@ -1,5 +1,6 @@
 """Bring-up probe capture: PROBE-line parser, read-only esptool allowlist, CLI wiring."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -516,3 +517,154 @@ def test_cli_controller_backup_incomplete_exits_1(monkeypatch, tmp_path):
     )
     argv = ["bringup", "--board", "controller", "--port", "COM12", "--pre-erase"]
     assert cli.main(argv + ["--logs", str(tmp_path)]) == 1
+
+
+# ------------------------------------------------- HKL-EA8 main controller (ADR-0014)
+
+
+def _fake_flash_runner(seen: list[list[str]], size: int = bc.HKL_EA8_FLASH_SIZE, code: int = 0):
+    def runner(argv):
+        seen.append(argv)
+        if "read-flash" in argv:
+            with open(argv[-1], "wb") as f:
+                f.write(b"\xa5" * 16)
+                f.truncate(size)
+            return code, "read\n"
+        return 0, "ok\n"
+
+    return runner
+
+
+def test_build_command_chip_defaults_to_esp32s3_and_accepts_esp32():
+    assert bc.build_command("esptool", "COM1", "chip-id")[1:3] == ["--chip", "esp32s3"]
+    assert bc.build_command("esptool", "COM1", "chip-id", chip="esp32")[1:3] == ["--chip", "esp32"]
+
+
+@pytest.mark.parametrize("chip", ["esp32c3", "auto", "", "esp32s3 --baud"])
+def test_build_command_rejects_unknown_chip(chip):
+    with pytest.raises(bc.ForbiddenCommandError):
+        bc.build_command("esptool", "COM1", "chip-id", chip=chip)
+
+
+def test_hkl_ea8_plan_is_allowlisted_and_reads_full_flash(tmp_path):
+    bin_path = tmp_path / "hkl-ea8-factory-x.bin"
+    plan = bc.hkl_ea8_pre_erase_plan(bin_path)
+    for tool, sub, args, after in plan:
+        bc.build_command(tool, "COM8", sub, args, after=after, chip="esp32")
+    reads = [s for s in plan if s[1] == "read-flash"]
+    assert reads == [("esptool", "read-flash", ("0", "0x1000000", str(bin_path)), "no-reset")]
+    assert bc.HKL_EA8_FLASH_SIZE == 0x1000000
+
+
+def test_hkl_ea8_plan_backs_up_before_efuse_and_never_resets_into_the_app(tmp_path):
+    plan = bc.hkl_ea8_pre_erase_plan(tmp_path / "f.bin")
+    subs = [s[1] for s in plan]
+    assert subs.index("chip-id") < subs.index("read-flash") < subs.index("summary")
+    for tool, sub, _args, after in plan:
+        if tool == "esptool" and sub != "version":
+            assert after == "no-reset", sub
+
+
+def test_run_hkl_ea8_backup(tmp_path):
+    seen: list[list[str]] = []
+    out, bin_path, ok = bc.run_hkl_ea8_pre_erase(
+        "COM8",
+        tmp_path,
+        runner=_fake_flash_runner(seen),
+        executables={"esptool": "E", "espefuse": "F"},
+    )
+    assert ok
+    assert out.name.startswith("hkl-ea8-preerase-") and out.suffix == ".log"
+    assert bin_path.name.startswith("hkl-ea8-factory-") and bin_path.suffix == ".bin"
+    assert bin_path.stat().st_size == bc.HKL_EA8_FLASH_SIZE
+    for argv in seen:
+        if "version" not in argv:
+            assert argv[argv.index("--chip") + 1] == "esp32"
+        assert "hard-reset" not in argv
+    digest = hashlib.sha256(bin_path.read_bytes()).hexdigest()
+    sha_file = bin_path.with_name(bin_path.name + ".sha256")
+    assert sha_file.read_text(encoding="utf-8") == f"{digest}  {bin_path.name}\n"
+
+
+@pytest.mark.parametrize(("code", "size"), [(2, bc.HKL_EA8_FLASH_SIZE), (0, 4096)])
+def test_hkl_ea8_backup_incomplete_is_not_ok(tmp_path, code, size):
+    _, bin_path, ok = bc.run_hkl_ea8_pre_erase(
+        "COM8", tmp_path, runner=_fake_flash_runner([], size=size, code=code)
+    )
+    assert not ok
+    assert not bin_path.exists()
+    assert bin_path.with_name(bin_path.name + ".partial").exists()
+    assert not bin_path.with_name(bin_path.name + ".sha256").exists()
+
+
+def test_controller_backup_also_writes_sha256(tmp_path):
+    _, bin_path, ok = bc.run_controller_pre_erase(
+        "COM11", tmp_path, runner=_fake_flash_runner([], size=bc.CONTROLLER_FLASH_SIZE)
+    )
+    assert ok
+    assert bin_path.with_name(bin_path.name + ".sha256").is_file()
+
+
+def test_cli_bringup_hkl_ea8_backup_dispatch(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(
+        bc,
+        "run_hkl_ea8_pre_erase",
+        lambda port, logs: calls.append((port, logs)) or (tmp_path / "x", tmp_path / "y", True),
+    )
+    monkeypatch.setattr(bc, "run_controller_pre_erase", lambda *a, **k: pytest.fail("S3 plan used"))
+    monkeypatch.setattr(bc, "run_pre_erase", lambda *a, **k: pytest.fail("sensor plan used"))
+    argv = [
+        "bringup",
+        "--board",
+        "hkl-ea8",
+        "--port",
+        "COM8",
+        "--pre-erase",
+        "--logs",
+        str(tmp_path),
+    ]
+    assert cli.main(argv) == 0
+    assert calls == [("COM8", tmp_path)]
+
+
+def test_cli_bringup_hkl_ea8_incomplete_backup_exits_1(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        bc, "run_hkl_ea8_pre_erase", lambda port, logs: (tmp_path / "x", tmp_path / "y", False)
+    )
+    assert cli.main(["bringup", "--board", "hkl-ea8", "--port", "COM8", "--pre-erase"]) == 1
+
+
+@pytest.mark.parametrize("extra", [[], ["--no-reset"]])
+def test_cli_bringup_hkl_ea8_captures_without_reset(monkeypatch, tmp_path, extra):
+    calls = []
+
+    class _Log:
+        complete = True
+
+    def fake_capture(port, logs, **kw):
+        calls.append((port, logs, kw))
+        return tmp_path / "a", tmp_path / "b", _Log()
+
+    monkeypatch.setattr(bc, "capture", fake_capture)
+    argv = ["bringup", "--board", "hkl-ea8", "--port", "COM8", "--logs", str(tmp_path)]
+    assert cli.main(argv + extra) == 0
+    (port, logs, kw) = calls[0]
+    assert (port, logs) == ("COM8", tmp_path)
+    # CH340 auto-reset wiring is unverified: never pulse DTR/RTS, ask for a report.
+    assert kw["reset"] is False and kw["request_report"] is True
+    assert kw["prefix"] == "hkl-ea8-bringup"
+
+
+def test_hkl_ea8_plan_skips_commands_the_esp32_rom_lacks(tmp_path):
+    # Bench 2026-12-03: the classic ESP32 ROM answers get-security-info with
+    # "FF00: Command not implemented", which failed the first backup run.
+    subs = [s[1] for s in bc.hkl_ea8_pre_erase_plan(tmp_path / "f.bin")]
+    assert "get-security-info" not in subs
+
+
+def test_write_sha256_uses_lf_so_sha256sum_can_check_it(tmp_path):
+    f = tmp_path / "img.bin"
+    f.write_bytes(b"abc")
+    raw = bc.write_sha256(f).read_bytes()
+    assert raw == f"{hashlib.sha256(b'abc').hexdigest()}  img.bin\n".encode()

@@ -236,25 +236,29 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "bringup",
-        help="capture a bring-up probe report (firmware/bringup, or the archived Waveshare controller probe)",
+        help="capture a bring-up probe report (firmware/bringup, or the archived Waveshare"
+        " controller probe), or back up a board's factory firmware (--pre-erase)",
     )
     p.add_argument(
         "--board",
-        choices=("sensor-node", "controller"),
+        choices=("sensor-node", "controller", "hkl-ea8"),
         default="sensor-node",
-        help="sensor-node (default, firmware/bringup) or controller (archived Waveshare ESP32-S3 probe)",
+        help="sensor-node (default, firmware/bringup), controller (archived Waveshare ESP32-S3"
+        " probe) or hkl-ea8 (current main controller, ADR-0014; firmware/hkl_ea8_bringup)",
     )
     p.add_argument(
         "--port",
         required=True,
         metavar="DEVICE",
-        help='sensor node: "COM" (CH343) port; controller: native USB-C port; e.g. COM5',
+        help='sensor node: "COM" (CH343) port; controller: native USB-C port;'
+        " hkl-ea8: CH340 port (DC input powered); e.g. COM5",
     )
     p.add_argument(
         "--pre-erase",
         action="store_true",
         help="run read-only esptool/espefuse commands only (before erasing the factory image);"
-        " controller: also a full 16 MB read-flash backup to logs/controller-factory-<ts>.bin"
+        " controller / hkl-ea8: also a full 16 MB read-flash backup to"
+        " logs/<board>-factory-<ts>.bin with a .sha256 file"
         " (exit 1 if any step failed or the image is not exactly 16 MB)",
     )
     p.add_argument("--logs", type=Path, default=bringup_capture.DEFAULT_LOG_DIR, metavar="DIR")
@@ -267,7 +271,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "rs485-echo",
-        help="RS485 echo test against the archived Waveshare controller probe in 'rs485 echo' mode",
+        help="RS485 echo test against a controller probe (HKL-EA8 or archived Waveshare)"
+        " in 'rs485 echo' mode",
     )
     p.add_argument("--port", required=True, metavar="DEVICE", help="USB-RS485 adapter, e.g. COM8")
     p.add_argument("--baud", required=True, type=_positive_int, metavar="B")
@@ -852,10 +857,28 @@ def _cmd_bringup(args: argparse.Namespace) -> int:
 
     :param args: Parsed arguments.
     :returns: Exit status: 0 on a complete report (or all pre-erase commands run),
-        1 on a partial capture or (controller pre-erase) an incomplete factory backup
-        or failed step, 2 on a serial error.
+        1 on a partial capture, or an incomplete factory backup or failed step (controller
+        and hkl-ea8 pre-erase); 2 on a serial error.
     """
     controller = args.board == "controller"
+    if args.board == "hkl-ea8":
+        if args.pre_erase:
+            _, _, backup_ok = bringup_capture.run_hkl_ea8_pre_erase(args.port, args.logs)
+            return EXIT_OK if backup_ok else EXIT_FAIL
+        try:
+            # CH340 auto-reset wiring is unverified: never pulse DTR/RTS, ask for a report.
+            _, _, log = bringup_capture.capture(
+                args.port,
+                args.logs,
+                timeout_s=args.timeout,
+                reset=False,
+                request_report=True,
+                prefix="hkl-ea8-bringup",
+            )
+        except OSError as exc:
+            logger.error("serial port {}: {}", args.port, exc)
+            return EXIT_COMMS
+        return EXIT_OK if log.complete else EXIT_FAIL
     if args.pre_erase:
         if controller:
             _, _, backup_ok = bringup_capture.run_controller_pre_erase(args.port, args.logs)

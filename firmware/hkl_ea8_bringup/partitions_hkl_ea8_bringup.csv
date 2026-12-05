@@ -1,0 +1,9 @@
+# HKL-EA8 bring-up probe partition table, 16 MB flash.
+# One factory app; the rest of the flash is left unused.
+# otadata sits at 0xE000 because the Arduino upload writes boot_app0.bin there;
+# with no OTA app partition the bootloader starts the factory app.
+# Name,     Type, SubType,  Offset,    Size
+nvs,        data, nvs,      0x9000,    0x5000
+otadata,    data, ota,      0xE000,    0x2000
+factory,    app,  factory,  0x10000,   0x400000
+coredump,   data, coredump, 0x410000,  0x10000
