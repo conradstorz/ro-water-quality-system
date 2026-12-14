@@ -1,8 +1,8 @@
 # Carrier version 1: through-hole PCB specification
 
-**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. A first PCB layout is in `kicad/carrier-v1.kicad_pcb`; the owner has not reviewed it. **Not ready to order**, see "Gates".
+**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. A PCB layout is in `kicad/carrier-v1.kicad_pcb`. The owner reviewed the first draft and asked for the HX711 and the presence radar to be added; the owner has not reviewed this version. **Not ready to order**, see "Gates".
 
-ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo.
+ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo, except where a row says so.
 
 ## 1. Board
 | Item | Requirement |
@@ -10,7 +10,7 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 | Build | 2 layers, 1.6 mm FR4, 1 oz copper, HASL; KiCad sources in `hardware/sensor-node/` |
 | Assembly | Hand-soldered. Every carrier part is through-hole; modules plug into 2.54 mm sockets, except U6 |
 | Variants | One PCB. RO skid and tank nodes differ only in what is fitted |
-| Outline, mounting holes, cable edges | First layout: 125.6 × 124 mm, four M3 holes 4 mm in from the corners. Seen from the top with the antenna up: power and trunk on the left edge, field wiring on the right, LCD, HX711 and 1-Wire on the bottom, buttons at the top left |
+| Outline, mounting holes, cable edges | 125.6 × 146 mm, four M3 holes 4 mm in from the corners. Seen from the top with the antenna up: power and trunk on the left edge, field wiring on the right, load cells, LCD and 1-Wire on the bottom, buttons at the top left. U7 and U8 sit in a band above the bottom edge |
 | Ground | GND pour on both layers, stitched |
 | Antenna | No copper on either layer, and no parts, under or beside the ESP32 antenna. It extends 7 mm past that board's PCB edge. Put it at a carrier edge |
 | USB | Both ESP32 USB ports must be reachable with the board in its sockets. They do not overhang the ESP32 board (owner, 2026-12-14). Keep socketed modules out of the area in front of them, so that a cable plug fits |
@@ -24,7 +24,8 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 | U3, U4 | ADS1115 (0x48, 0x49) | 1 × 10 pins each, 2.54 mm pitch (measured 23 mm first to last pin; 22.86 mm expected); module 28 × 17 mm. The pins are the only support, so no mounting holes. Pin row about 1 mm from one long edge (owner, 2026-12-14). Keep 2 mm clear on that side of the row and 16 mm on the other, which allows for error in the 1 mm | 1:1 paper print |
 | U5 | 4-channel level shifter, the small LV/HV board. **Not the TXB0108** | 2 × 6 pins, 2.54 mm pitch, rows **10.16 mm** apart (owner measured 10 mm, 2026-12-14); module 15 × 12 mm, pin rows along the 15 mm sides | 1:1 paper print |
 | U6 | Small 5 V buck, optional | 4 plated holes in a rectangle: **9 mm** between + and -, **14 mm** between input and output ends. Mount on short wires, which tolerate the 1 mm measurement resolution. Keep 20 × 15 mm clear around it (an allowance, not a measured outline) | 1:1 paper print |
-| U7, U8 | HX711, tank node only | Proposed: no socket. Each board is off the carrier, on five wire holes (J17, J18), so its size does not matter | Board model. VCC and VDD must be separate (ADR-0012) |
+| U7 | HX711, the owner's green board; tank node only | Board 33.5 × 20.4 mm (owner). A 6-pin row (E+, E-, A-, A+, B-, B+) and a 4-pin row (GND, DT, SCK, VCC), 2.54 mm pitch, at opposite short ends. The owner measured the rows 3.3 mm and 4.6 mm from the ends, which puts them 25.6 mm apart; drawn at **25.4 mm**. The 4-pin row lines up with pins 2-5 of the 6-pin row, **from a photo**. Soldered by its pins, parts side up; its two mounting holes are not used | 1:1 paper print |
+| U8 | HLK-LD2410C presence radar (ADR-0014) | Board 22 × 16 mm (owner). One 5-pin row, 2.54 mm pitch, centred along a 22 mm edge, 2 mm in from it (owner, 2026-12-14). Soldered by its pins, antenna side up; the body extends away from the pins | 1:1 paper print. Supply voltage (ADR-0014) |
 
 ### Pin orders
 Seen from the component side, with the first row listed on the left and each row listed from top to bottom (U1: antenna up). U3 and U4: pins along the bottom edge, listed left to right. Checked against the owner's photos. Mark pin 1 and the module outline on the silkscreen.
@@ -34,6 +35,8 @@ Seen from the component side, with the first row listed on the left and each row
 - **U2:** RO, RE, DE, DI, opposite VCC, B, A, GND in that order.
 - **U3, U4:** VDD, GND, SCL, SDA, ADDR, ALRT, A0, A1, A2, A3.
 - **U5:** LV1, LV2, LV, GND, LV3, LV4, opposite HV1, HV2, HV, GND, HV3, HV4 in that order.
+- **U7:** E+, E-, A-, A+, B-, B+, opposite GND, DT, SCK, VCC (parts side up, the 6-pin row on the left).
+- **U8:** TX, RX, OUT, GND, VCC, left to right, seen from the antenna side with the pins at the top (owner's photo).
 - **U6:** VIN+ and VOUT+ are on the same long side; VIN- and VOUT- are on the other. Component side up with the input end on the left: VIN- top left, VIN+ bottom left, VOUT- top right, VOUT+ bottom right. Read from the silkscreen on both faces (owner's photos, 2026-12-14). **Mount it component side up**: turned over or end for end, its connections are wrong and 24 V can reach the 5 V rail. Print VIN+, VIN-, VOUT+ and VOUT- on the carrier silkscreen.
 
 ## 3. Power
@@ -41,9 +44,9 @@ Seen from the component side, with the first row listed on the left and each row
 |---|---|
 | 24V_IN | J1 (+) to F1 |
 | 24V | F1 (1 A) to 24V on J2 and J3, U9 input, J4, U6 VIN+, and pressure P+ |
-| 5V | U6 VOUT+ **or** J5, to JP1, U5 HV, HX711 VCC, LCD and EC terminals |
+| 5V | U6 VOUT+ **or** J5, to JP1, U5 HV, U8 VCC, LCD and EC terminals |
 | 5V_ESP | JP1 to U1 5Vin. Pull JP1 to use USB without the trunk |
-| 3V3 | Both U1 3V3 pins, to U2 VCC, U3 and U4 VDD, U5 LV, HX711 VDD, 1-Wire supply, and every 3.3 V pull-up. C1 at the pin |
+| 3V3 | Both U1 3V3 pins, to U2 VCC, U3 and U4 VDD, U5 LV, U7 VCC, 1-Wire supply, and every 3.3 V pull-up. C1 at the pin |
 | 12V | U9 (L7812) output to the flow-meter terminals |
 
 **5 V source: fit one, never both.** Either solder U6, or wire the external LM2596 module to J4 (24 V out) and J5 (5 V in). Their outputs share a net, so two bucks would fight each other. Print "FIT U6 OR J4/J5 - NOT BOTH" beside them.
@@ -55,12 +58,12 @@ Seen from the component side, with the first row listed on the left and each row
 | GPIO | Signal | Connection |
 |---|---|---|
 | 1 | PRESSURE_ADC | R_sense top through 10 kΩ; 100 nF from GPIO1 to GND |
-| 2 | SPARE_ADC | Test pad |
+| 2 | RADAR_OUT | U8 OUT through 1 kΩ; test pad TP6 |
 | 4-7 | NODE_ID_0-3 | 10 kΩ pull-up to 3V3 each, and a wire link to GND. RO skid links GPIO4 only; tank links GPIO5 only |
 | 8, 9 | I2C_SDA, I2C_SCL | U3, U4, and U5 LV1 (SDA) and LV2 (SCL); R1 and R2, 4.7 kΩ to 3V3 (see below) |
 | 10, 47 | BTN_NEXT, BTN_HOLD | J16 with GND; no other parts |
-| 11, 12 | HX711_A_DOUT, HX711_A_SCK | U7; 1 kΩ in series with DOUT |
-| 13, 14 | HX711_B_DOUT, HX711_B_SCK | U8; 1 kΩ in series with DOUT |
+| 11, 12 | HX711_DOUT, HX711_SCK | U7 DT through 1 kΩ, and U7 SCK |
+| 13, 14 | RADAR_RX, RADAR_TX | U8 TX through 1 kΩ to GPIO13; GPIO14 to U8 RX |
 | 15 | PULSE_PERMEATE | J6 SIG: 2.2 kΩ to 12V; 10 kΩ in series to the GPIO; 3.6 kΩ from the GPIO to GND |
 | 16 | PULSE_CONCENTRATE | J7 SIG: same circuit |
 | 17 | RS485_TX | U2 DI |
@@ -99,10 +102,9 @@ The owner solders a custom harness (2026-12-14), so the carrier has **wire holes
 | J14 | LCD, in the backpack's order | GND, 5V, SDA (U5 HV1), SCL (U5 HV2) |
 | J15 | 1-Wire | 3V3, DATA, GND. The cable's "+5V" wire carries 3.3 V |
 | J16 | Buttons | GPIO10, GPIO47, GND |
-| J17, J18 | HX711 A and B, tank node only | 5V (to VCC), 3V3 (to VDD), DOUT, SCK, GND |
+| J17 | Load cells, tank node only | E+, E-, A-, A+, to U7. The four-wire harness to the two half-bridge cells (ADR-0003) |
 
 - The meters' built-in thermistors can use J11 and J12, so J6 and J7 do not depend on whether they are used.
-- Load cells connect to the HX711 boards directly. The carrier has no load-cell terminals.
 - Keep J4 and J5 well apart: swapping them puts 24 V on the 5 V rail.
 
 ## 6. Carrier parts
@@ -112,7 +114,7 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 |---|---|---|
 | 10 kΩ | 14 | EC dividers 4, 3V3 divider 2, pulse series 2, node ID 4, GPIO18 pull-up 1, pressure 1 |
 | 4.7 kΩ | 3 | 1-Wire 1; I2C 2 (empty on the RO skid node) |
-| 1 kΩ | 4 | GPIO18 series, GPIO21 pull-down, HX711 DOUT 2 (tank node only) |
+| 1 kΩ | 5 | GPIO18 series, GPIO21 pull-down, HX711 DT (tank node only), radar TX and OUT |
 | 2.2 kΩ, 3.6 kΩ | 2 each | Flow pulses. Provisional until a real meter is measured |
 | 390 Ω | 2 | RS485 bias, one board only |
 | 470 Ω, 0.5 W | 1 | Pressure loop, J13 P- to R_sense. **Sacrificial:** raise it off the board, away from other parts |
@@ -125,7 +127,7 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 | F1: 1 A fast glass fuse, 3.6 × 10 mm, axial | 1 | The owner's part, soldered in. Pad spacing TBD from its leads |
 | JP1 and 2-pin jumper cap | 1 | USB jumper |
 | Node-ID wire links | 4 positions | |
-| Test points | 6 | 24V, 12V, 5V, 3V3, GND, GPIO2 |
+| Test points | 6 | 24V, 12V, 5V, 3V3, GND, GPIO2 (radar OUT) |
 
 ## 7. Gates
 **Before layout**
@@ -142,4 +144,4 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
 - [x] KiCad DRC clean and the board matches the schematic, checked by the same test (2026-12-14). Repeat after any board change.
 - [ ] Owner review of the layout.
-- [ ] 1:1 paper print with every real module and connector placed on it: `kicad/carrier-v1-fit-check-letter-1to1.pdf`, printed at 100 %. Lay each module parts side up: its own pin labels must match the printed ones, because a mirrored footprint would pass every software check. Make a new print after any board change.
+- [ ] 1:1 paper print with every real module and connector placed on it: `kicad/carrier-v1-fit-check-letter-1to1.pdf`, printed at 100 %. Lay each module parts side up (U8 antenna side up): its own pin labels must match the printed ones, because a mirrored footprint would pass every software check. Make a new print after any board change.

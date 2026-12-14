@@ -116,7 +116,7 @@ That leaves 20 usable pins: GPIO1, 2, 4-18, 21, 38 and 47. The map uses 18 of th
 | GPIO | Signal | Direction | Notes |
 |---|---|---|---|
 | 1 | PRESSURE_ADC | analog in | ADC1_CH0, ADR-0010 |
-| 2 | SPARE_ADC | analog in | ADC1_CH1, test pad only, not connected |
+| 2 | RADAR_OUT | in | presence radar OUT (ADR-0014), display-only; 1 kΩ series (power-up low glitch vs push-pull OUT) |
 | 4 | NODE_ID_0 | in | ID jumper to GND (bit 0), 10 kΩ pull-up |
 | 5 | NODE_ID_1 | in | ID jumper to GND (bit 1) |
 | 6 | NODE_ID_2 | in | ID jumper to GND (bit 2) |
@@ -124,10 +124,10 @@ That leaves 20 usable pins: GPIO1, 2, 4-18, 21, 38 and 47. The map uses 18 of th
 | 8 | I2C_SDA | open drain | ADS1115 ×2, DS2482-100, PCA9306 to LCD |
 | 9 | I2C_SCL | open drain | same bus, 100 kHz |
 | 10 | BTN_NEXT | in | diagnostic button 1 |
-| 11 | HX711_A_DOUT | in | tank load cell A; 1 kΩ series (power-up low glitch vs push-pull DOUT) |
-| 12 | HX711_A_SCK | out | low glitch only (Table 2-2), harmless |
-| 13 | HX711_B_DOUT | in | tank load cell B; 1 kΩ series |
-| 14 | HX711_B_SCK | out | low glitch only, harmless |
+| 11 | HX711_DOUT | in | tank load cells, one bridge (ADR-0003); 1 kΩ series (power-up low glitch vs push-pull DOUT) |
+| 12 | HX711_SCK | out | low glitch only (Table 2-2), harmless |
+| 13 | RADAR_RX | in | UART2 RXD from the presence radar TX (ADR-0014); 1 kΩ series |
+| 14 | RADAR_TX | out | UART2 TXD to the presence radar RX; low glitch only, harmless |
 | 15 | PULSE_PERMEATE | in | PCNT unit 0; 1 kΩ series from the LVC2G17 output |
 | 16 | PULSE_CONCENTRATE | in | PCNT unit 1; 1 kΩ series |
 | 17 | RS485_TX | out | UART1 TXD (IO MUX default, WROOM-1 DS Table 3) |
@@ -216,6 +216,8 @@ RJ45 IN/OUT +24V (pins 1,2) -- F1 Bourns MF-R065 PTC -- D1 onsemi MBRS3100T3G (a
   - **Rule (unchanged):** production firmware keeps Wi-Fi off, or at a low duty cycle that keeps the average 3V3 load below 397 mA and that a Stage D thermal check confirms. The Wi-Fi peak is used only for fuse and regulator sizing.
 
 ### 2.2 Per-node current budget
+
+**Not yet updated (2026-12-14):** this budget still counts two HX711s and no presence radar. The tank node now has one HX711 (ADR-0003), and every node gains an HLK-LD2410C on 5 V (ADR-0014), whose current is not yet taken from its datasheet.
 All front ends are counted as populated, which is conservative for both node types. Rows marked **allowance** are design allowances for owner-supplied parts, not datasheet facts. Replace them when the parts are known.
 
 | Load | Rail | mA | Basis |

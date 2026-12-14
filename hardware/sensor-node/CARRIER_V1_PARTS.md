@@ -14,6 +14,8 @@ Recorded 2026-12-14 from the owner's photos and statements. The design is in ADR
 | LCD, 2004A-V1.1 with HW-061 I2C backpack | 20 × 4 characters. Backpack header: GND, VCC, SDA, SCL (silkscreen). Address 0x20 (owner's marking; A0, A1 and A2 look bridged, which agrees for a PCF8574). Two resistors marked 472 (4.7 kΩ), probably the SDA and SCL pull-ups | Use from 5 V, through the level shifter |
 | Adafruit TXB0108 level shifter | 8-channel, auto-direction (silkscreen) | **Do not use for I2C.** Its push-pull outputs conflict with open-drain lines and pull-ups |
 | Small buck module, black | VIN+, VIN-, VOUT+, VOUT-; 15 µH inductor (marked 150); no trimmer visible; chip marking not readable. 5 V output, 35 V input (owner; taken as the maximum). Hole spacing (owner, 2026-12-14): 9 mm between + and - at each end, 14 mm between the input and output ends | Optional: it has a place on the PCB, as an alternative to the LM2596. Its input range suits 24 V, but 5.0 V is below the 5.22-5.40 V target, so it needs the ADR-0012 breadboard test to pass at 5.0 V, and a current rating of at least 1.5 A (unknown). The LM2596 module remains the first choice |
+| HX711 board, green | Pins E+, E-, A-, A+, B-, B+ and GND, DT, SCK, VCC (silkscreen); a single VCC. 33.5 × 20.4 mm (owner, 2026-12-14) | Use one, on the carrier from 3.3 V, tank node only (ADR-0012) |
+| HLK-LD2410C radar | Header TX, RX, OUT, GND, VCC (silkscreen); a regulator marked 6209A on board. 22 × 16 mm, header centred 2 mm from a long edge (owner, 2026-12-14) | Use on the carrier, from 5 V (ADR-0014) |
 | Power brick | GPJYD, model CJ-2406 | Output voltage, current, plug size and polarity **not confirmed** |
 
 ## RS485 module

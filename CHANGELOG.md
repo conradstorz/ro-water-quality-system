@@ -170,3 +170,4 @@
 - ADR-0012 (owner): one HX711 board of the owner's type (single VCC, run from 3.3 V) mounted on the carrier, with E+, E−, A− and A+ on wire holes at the board edge, replaces the two SparkFun HX711 sockets. GPIO13 and GPIO14 are no longer used for load cells. `pinout.yaml` and the KiCad design follow with the board change.
 - Added ADR-0014 (proposed): an HLK-LD2410C presence radar on the carrier, display-only, OUT on GPIO2 and its serial link on GPIO13 and GPIO14.
 - `HARDWARE_SPEC.md`: one HX711 reading both load cells as one bridge (ADR-0003, ADR-0012), and the RO skid thermistor list matches ADR-0012.
+- Carrier version 1 KiCad design: one HX711 board (U7) on the carrier with load-cell holes J17, and the HLK-LD2410C radar (U8) on GPIO2, GPIO13 and GPIO14. The board grows to 125.6 × 146 mm. `pinout.yaml`: GPIO2 RADAR_OUT, GPIO11/12 HX711_DOUT/SCK, GPIO13/14 RADAR_RX/TX.

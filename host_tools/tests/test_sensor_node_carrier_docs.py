@@ -31,8 +31,9 @@ DEVKITC_HEADERS |= {43, 44, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47,
 HIGH_GLITCH_AT_POWER_UP = {18}  # S3 datasheet Table 2-2
 GLITCH_AT_POWER_UP = set(range(1, 19))  # GPIO1-18 (15/16 as XTAL_32K_P/N), Table 2-2
 PUSH_PULL_DRIVEN = {
-    "HX711_A_DOUT",
-    "HX711_B_DOUT",
+    "HX711_DOUT",
+    "RADAR_RX",
+    "RADAR_OUT",
     "PULSE_PERMEATE",
     "PULSE_CONCENTRATE",
     "RS485_RX",
@@ -113,7 +114,8 @@ def test_required_functions_present() -> None:
     kinds = [e["kind"] for e in gpio().values()]
     assert kinds.count("rs485") == 3
     assert kinds.count("i2c") == 2
-    assert kinds.count("hx711") == 4
+    assert kinds.count("hx711") == 2  # one HX711 for both load cells (ADR-0003)
+    assert kinds.count("radar") == 3  # ADR-0014
     assert kinds.count("id_jumper") == 4
     assert kinds.count("onewire") == 1  # version 1 drives the bus directly (ADR-0012)
 
@@ -121,7 +123,7 @@ def test_required_functions_present() -> None:
 def test_outputs_that_matter_at_boot_avoid_high_glitch_pins() -> None:
     pins = gpio()
     for p, e in pins.items():
-        if e["signal"] in {"RS485_DE_RE", "RS485_TX", "HX711_A_SCK", "HX711_B_SCK"}:
+        if e["signal"] in {"RS485_DE_RE", "RS485_TX", "HX711_SCK"}:
             assert p not in HIGH_GLITCH_AT_POWER_UP, e["signal"]
 
 

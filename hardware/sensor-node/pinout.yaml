@@ -17,7 +17,7 @@ i2c_bus_khz: 100  # PCF8574 fSCL max
 # series_ohm: resistor between a push-pull source and a pin that glitches at power-up (S3 datasheet Table 2-2).
 gpio:
   1: {signal: PRESSURE_ADC, kind: analog, note: "ADC1_CH0, ADR-0010"}
-  2: {signal: SPARE_ADC, kind: analog, note: "ADC1_CH1, test pad only"}
+  2: {signal: RADAR_OUT, kind: radar, series_ohm: 1000, note: "LD2410C OUT, display-only (ADR-0014); test pad TP6"}
   4: {signal: NODE_ID_0, kind: id_jumper}
   5: {signal: NODE_ID_1, kind: id_jumper}
   6: {signal: NODE_ID_2, kind: id_jumper}
@@ -25,10 +25,10 @@ gpio:
   8: {signal: I2C_SDA, kind: i2c, note: "4.7 kohm pull-up to 3.3 V; version 1: unfitted on the RO skid node (ADR-0012)"}
   9: {signal: I2C_SCL, kind: i2c, note: "4.7 kohm pull-up to 3.3 V; version 1: unfitted on the RO skid node (ADR-0012)"}
   10: {signal: BTN_NEXT, kind: button}
-  11: {signal: HX711_A_DOUT, kind: hx711, series_ohm: 1000}
-  12: {signal: HX711_A_SCK, kind: hx711}
-  13: {signal: HX711_B_DOUT, kind: hx711, series_ohm: 1000}
-  14: {signal: HX711_B_SCK, kind: hx711}
+  11: {signal: HX711_DOUT, kind: hx711, series_ohm: 1000, note: "one HX711 for both load cells (ADR-0003, ADR-0012)"}
+  12: {signal: HX711_SCK, kind: hx711}
+  13: {signal: RADAR_RX, kind: radar, series_ohm: 1000, note: "UART2 RXD, from LD2410C TX (ADR-0014)"}
+  14: {signal: RADAR_TX, kind: radar, note: "UART2 TXD, to LD2410C RX (ADR-0014)"}
   15: {signal: PULSE_PERMEATE, kind: pcnt, series_ohm: 10000, note: "version 1: the 10 kohm divider resistor (ADR-0012)"}
   16: {signal: PULSE_CONCENTRATE, kind: pcnt, series_ohm: 10000, note: "version 1: the 10 kohm divider resistor (ADR-0012)"}
   17: {signal: RS485_TX, kind: rs485, note: "UART1 TXD"}
