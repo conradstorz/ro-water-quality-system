@@ -33,7 +33,7 @@ From retailer listings, not a manufacturer datasheet (none found). Treat as prov
 | Potable-water / lead-free brass rating | **TBD** | — |
 
 ## Constraints on this design
-- **Supply is 12 V** (owner decision 2026-11-30), from a separate 12 V buck on the sensor-node carrier, not the 5 V buck (ADR-0012, sections 2 and 4). Set JP_SUPPLY to 12 V; **never 24 V**, which exceeds the 15 V maximum.
+- **Supply is 12 V** (owner decision 2026-11-30), from a supply separate from the 5 V rail; the regulator type is free (ADR-0012, 2026-12-14). **Never 24 V**, which exceeds the 15 V maximum.
 - **The K-factor needs calibration** (AGENTS.md rule 5). 660 pulses/L is nominal; calibrate against a timed volume at the flow the meter will actually see, and record the result.
 - **Check the low end of the range.** The listed minimum is 1 L/min. Permeate and concentrate flows depend on the membrane (model TBD); if either runs near or below 1 L/min, the reading is unreliable and must be treated as such.
 - Whether this model is used at both positions (permeate and concentrate) is TBD.

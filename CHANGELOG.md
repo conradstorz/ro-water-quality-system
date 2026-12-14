@@ -138,3 +138,8 @@
 ## Controller probe: Modbus master test — 2026-12-02
 - `firmware/controller_bringup`: `modbus read <unit> <3|4> <addr> <count>` and `modbus poll <n> [period_ms]` make the probe a read-only Modbus RTU master at 19200 8E1 (FC03/FC04 only, constants from `ro_registers.hpp`). They report outcome counts, self-echo, reply gaps and timing. Frames end on the expected length, never on a gap. UART1 RX buffer raised to 1024 bytes. Built only; not yet run on the board.
 - `ro-tools sim --serial ... --stats SECONDS`: the PC end prints `rtu: requests= responses= bad_frames= echo_stripped= silent=` periodically and on exit. No protocol change.
+
+## Carrier ADRs shortened — 2026-12-14
+- ADR-0012 and ADR-0013 now hold only decisions, hard limits and open items. The circuits, calculations, candidate parts and measured board facts moved to `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, which is not binding.
+- Limits removed: on-board 5 V buck (now external), DIN-rail housing (now a sealed wall box), required DS2482-100 1-Wire chip, switching-only 12 V meter supply, and fixed part numbers. The flow-meter supply jumper loses its 24 V position.
+- Added `GLOSSARY.md` and the carrier version 1 session notes. No pin, protocol or safety rule changed.

@@ -66,7 +66,9 @@ Added 2026-11-23. Replace every hardware TBD with a specific part, value or meas
 - [ ] **Trunk cable and 1-Wire connector:** RJ45 cable type, and the Nilight connector's cavity numbering and ratings.
 
 ### Claude to design (sensor-node carrier board; no owner facts needed)
-Designed 2026-11-23 in `docs/decisions/ADR-0012-sensor-node-carrier.md` (Proposed). Where a design part is done but an owner fact remains, the box is ticked and the remaining fact is noted.
+**Version 1 is being simplified (paused 2026-12-14):** resume from `hardware/sensor-node/CARRIER_V1_DESIGN_NOTES.md`. The items below describe the reference design in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, not requirements. ADR-0012 was rewritten on 2026-12-14.
+
+Designed 2026-11-23; the circuits are in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`. Where a design part is done but an owner fact remains, the box is ticked and the remaining fact is noted.
 - [x] Full GPIO map for the ESP32-S3 carrier: avoid strapping pins (0, 3, 45, 46), USB (19/20) and JTAG (39-42); keep GPIO1 for pressure (ADR-0010); reserve two GPIOs for the diagnostic buttons (section above). Recorded in `hardware/sensor-node/pinout.yaml` (generic ESP32-S3 N16R8 board, DevKitC-1 pin-compatible, owner-supplied 2026-11-25; buttons on GPIO10 and GPIO47).
 - [x] Trunk input stage: fuse, reverse-polarity protection, TVS, 24→5 V buck, 3.3 V regulator, per-node current budget. Budget 305.6 mA from 24 V; confirm by measurement in Stage D. 3.3 V comes from the board's 1117 LDO, fed directly from the buck at 5.31 V; D2 deleted, USB only while the trunk is powered (reworked 2026-11-25).
 - [x] RS485: transceiver part, bias resistor values at the controller, termination plan including the controller's jumper (ADR-0008). Whether bias is fitted depends on the Stage D idle-bus check.

@@ -30,7 +30,7 @@
 
 ## Sensor-node power (ADR-0012)
 - USB operating rule (owner decision 2026-11-25): connect USB only while the 24 V trunk is powered; for USB work without trunk power, take the board out of the carrier first. The carrier has no diode between its 5 V rail and the board's 5Vin pin.
-- With the trunk powered, measure 5V_CARRIER (expect 5.22-5.40 V) and the 1117 input during Wi-Fi TX bursts (must stay at or above 4.60 V; ADR-0012 section 2.1).
+- With the trunk powered, measure 5V_CARRIER (expect 5.22-5.40 V, the reference-design band) and the 1117 input during Wi-Fi TX bursts (must stay at or above 4.60 V; ADR-0012 section 2.1).
 - With the trunk powered and USB connected, confirm no current flows from 5V_CARRIER into the USB host (SL diode orientation).
 
 ## Actuators and safety

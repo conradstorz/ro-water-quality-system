@@ -38,7 +38,7 @@ Shell and shield wire bonded to chassis at the controller end only. At nodes the
 ## Power
 - Trunk power injection (ADR-0013): a 24 V supply may be plugged into the barrel jack on any node, and into more than one at once. Each jack has a chain fuse, reverse-polarity protection and an OR-ing diode onto trunk pins 1, 2. The controller may have its own supply (it then injects the same way) or run from the trunk (accepts 7-36 V). Fuse per node (F1) as before. Label each jack "24 V ONLY".
 - Per-node budget: 305.6 mA from 24 V, with every front end populated and owner parts carried as stated allowances (ADR-0012, section 2.2). This is a computed budget, not a measurement; confirm it in Stage D.
-- Node fuse: Bourns MF-R065 resettable PTC, 0.47 A hold at 50 °C (ADR-0012). Input: MBRS3100 reverse-polarity Schottky, SMBJ33A TVS, LMR36015 buck to 5.31 V nominal; 3.3 V comes from the 1117 LDO on the node's ESP32-S3 board, fed directly through its 5Vin pin.
+- Node fuse: Bourns MF-R065 resettable PTC, 0.47 A hold at 50 °C (ADR-0012). Input: MBRS3100 reverse-polarity Schottky, SMBJ33A TVS, external 5 V buck (ADR-0012); 3.3 V comes from the 1117 LDO on the node's ESP32-S3 board, fed directly through its 5Vin pin.
 - Maximum trunk length and voltage drop are TBD. Measure in Stage D; do not rely on any figure before then.
 
 ## Ethernet hazard
@@ -67,7 +67,7 @@ This connector is not for the RJ45 RO BUS. It is a separate, local sensor bus on
 - ROM notation: the `ro-tools` CLI prints a ROM as 16 hex digits in wire order, family byte first and CRC byte last (`format_rom` in `host_tools/src/ro_tools/onewire.py`). Controller bindings use that same text.
 - rating_voltage: TBD
 - rating_current: TBD
-- Bus master: DS2482S-100+ I2C 1-Wire master at 0x18, so no GPIO is used; internal pull-up (RWPU 1000-1675 ohm) with active pullup; 33 ohm series resistor; TPD1E10B06 ESD on DATA and +5V (ADR-0012).
+- Bus master (reference design; ADR-0012 no longer requires a chip, and a GPIO may drive the bus): DS2482S-100+ I2C 1-Wire master at 0x18, so no GPIO is used; internal pull-up (RWPU 1000-1675 ohm) with active pullup; 33 ohm series resistor; TPD1E10B06 ESD on DATA and +5V (ADR-0012).
 - Maximum cable length and device count: TBD (measure in Stage D).
 
 ## Open TBDs

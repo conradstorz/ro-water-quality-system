@@ -36,7 +36,7 @@ gpio:
   21: {signal: RS485_DE_RE, kind: rs485, note: "10 kohm pull-down, driver off at boot"}
   47: {signal: BTN_HOLD, kind: button}
 i2c_addresses:
-  DS2482-100: 0x18
+  DS2482-100: 0x18  # no longer required (ADR-0012, 2026-12-14); GPIO38 proposed for 1-Wire, not yet settled
   ADS1115_EC: 0x48
   ADS1115_THERMISTOR: 0x49
   LCD_PCF8574: "0x20-0x27 (PCF8574) or 0x38-0x3F (PCF8574A), via PCA9306"
