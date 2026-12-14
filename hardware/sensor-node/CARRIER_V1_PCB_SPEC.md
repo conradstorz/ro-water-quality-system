@@ -1,0 +1,143 @@
+# Carrier version 1: through-hole PCB specification
+
+**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. Ready for schematic capture; **not ready to order**, see "Gates".
+
+ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo.
+
+## 1. Board
+| Item | Requirement |
+|---|---|
+| Build | 2 layers, 1.6 mm FR4, 1 oz copper, HASL; KiCad sources in `hardware/sensor-node/` |
+| Assembly | Hand-soldered. Every carrier part is through-hole; modules plug into 2.54 mm sockets, except U6 |
+| Variants | One PCB. RO skid and tank nodes differ only in what is fitted |
+| Outline, mounting holes, cable edges | No owner limit given. Proposed: the smallest outline that fits, four M3 holes, trunk and power on one edge, field wiring on the opposite edge |
+| Ground | GND pour on both layers, stitched |
+| Antenna | No copper on either layer, and no parts, under or beside the ESP32 antenna. It extends 7 mm past that board's PCB edge. Put it at a carrier edge |
+| USB | Both ESP32 USB ports must be reachable with the board in its sockets. They do not overhang the ESP32 board (owner, 2026-12-14). Put no tall parts in front of them, so that a cable plug fits |
+| Trace width (proposed) | 24 V, 5 V and their returns at least 2 mm or a pour; 12 V and 3.3 V at least 1 mm; signals 0.3 mm |
+
+## 2. Module footprints
+| Ref | Module | Footprint | Still open |
+|---|---|---|---|
+| U1 | ESP32-S3 board | 2 × 22 pins, 2.54 mm pitch, rows **25.4 mm** apart; module 28 × 57 mm plus antenna. Do not use a stock DevKitC-1 footprint | `walk` test, 1:1 paper print. Height does not matter (owner, 2026-12-14) |
+| U2 | RS485, MAX3485 | 2 × 4 pins, 2.54 mm pitch, rows **25.4 mm** apart (owner measured 25 mm); module 38 × 16 mm. The RO, RE, DE, DI row is flush with a board end; the VCC, B, A, GND row is 13 mm from the opposite end (owner, 2026-12-14). Keep 2 mm clear beyond the flush row and 14 mm beyond the other | 1:1 paper print |
+| U3, U4 | ADS1115 (0x48, 0x49) | 1 × 10 pins each, 2.54 mm pitch (measured 23 mm first to last pin; 22.86 mm expected); module 28 × 17 mm. The pins are the only support, so no mounting holes. Pin row about 1 mm from one long edge (owner, 2026-12-14). Keep 2 mm clear on that side of the row and 16 mm on the other, which allows for error in the 1 mm | 1:1 paper print |
+| U5 | 4-channel level shifter, the small LV/HV board. **Not the TXB0108** | 2 × 6 pins, 2.54 mm pitch, rows **10.16 mm** apart (owner measured 10 mm, 2026-12-14); module 15 × 12 mm, pin rows along the 15 mm sides | 1:1 paper print |
+| U6 | Small 5 V buck, optional | 4 plated holes in a rectangle: **9 mm** between + and -, **14 mm** between input and output ends. Mount on short wires, which tolerate the 1 mm measurement resolution. Keep 20 × 15 mm clear around it (an allowance, not a measured outline) | 1:1 paper print |
+| U7, U8 | HX711, tank node only | Proposed: no socket. Each board is off the carrier, on five wire holes (J17, J18), so its size does not matter | Board model. VCC and VDD must be separate (ADR-0012) |
+
+### Pin orders
+Seen from the component side. Mark pin 1 and the module outline on the silkscreen.
+
+- **U1, row A:** 3V3, 3V3, RST, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, 5Vin, GND.
+- **U1, row B:** GND, TX, RX, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19, GND, GND. 3V3 in row A is opposite GND in row B.
+- **U2:** RO, RE, DE, DI, opposite VCC, B, A, GND in that order.
+- **U3, U4:** VDD, GND, SCL, SDA, ADDR, ALRT, A0, A1, A2, A3.
+- **U5:** LV1, LV2, LV, GND, LV3, LV4, opposite HV1, HV2, HV, GND, HV3, HV4 in that order.
+- **U6:** VIN+ and VOUT+ are on the same long side; VIN- and VOUT- are on the other. Component side up with the input end on the left: VIN- top left, VIN+ bottom left, VOUT- top right, VOUT+ bottom right. Read from the silkscreen on both faces (owner's photos, 2026-12-14). **Mount it component side up**: turned over or end for end, its connections are wrong and 24 V can reach the 5 V rail. Print VIN+, VIN-, VOUT+ and VOUT- on the carrier silkscreen.
+
+## 3. Power
+| Net | Path |
+|---|---|
+| 24V_IN | J1 (+) to F1 |
+| 24V | F1 (1 A) to 24V on J2 and J3, U9 input, J4, U6 VIN+, and pressure P+ |
+| 5V | U6 VOUT+ **or** J5, to JP1, U5 HV, HX711 VCC, LCD and EC terminals |
+| 5V_ESP | JP1 to U1 5Vin. Pull JP1 to use USB without the trunk |
+| 3V3 | Both U1 3V3 pins, to U2 VCC, U3 and U4 VDD, U5 LV, HX711 VDD, 1-Wire supply, and every 3.3 V pull-up. C1 at the pin |
+| 12V | U9 (L7812) output to the flow-meter terminals |
+
+**5 V source: fit one, never both.** Either solder U6, or wire the external LM2596 module to J4 (24 V out) and J5 (5 V in). Their outputs share a net, so two bucks would fight each other. Print "FIT U6 OR J4/J5 - NOT BOTH" beside them.
+
+- **External LM2596 (first choice):** set it to 5.22-5.40 V before connecting it.
+- **U6:** fixed at 5.0 V, below that target. Fit it only after the ADR-0012 breadboard test passes at 5.0 V and its continuous rating is shown to be at least 1.5 A.
+
+## 4. Signal nets
+| GPIO | Signal | Connection |
+|---|---|---|
+| 1 | PRESSURE_ADC | R_sense top through 10 kΩ; 100 nF from GPIO1 to GND |
+| 2 | SPARE_ADC | Test pad |
+| 4-7 | NODE_ID_0-3 | 10 kΩ pull-up to 3V3 each, and a wire link to GND. RO skid links GPIO4 only; tank links GPIO5 only |
+| 8, 9 | I2C_SDA, I2C_SCL | U3, U4, and U5 LV1 (SDA) and LV2 (SCL); R1 and R2, 4.7 kΩ to 3V3 (see below) |
+| 10, 47 | BTN_NEXT, BTN_HOLD | J16 with GND; no other parts |
+| 11, 12 | HX711_A_DOUT, HX711_A_SCK | U7; 1 kΩ in series with DOUT |
+| 13, 14 | HX711_B_DOUT, HX711_B_SCK | U8; 1 kΩ in series with DOUT |
+| 15 | PULSE_PERMEATE | J6 SIG: 2.2 kΩ to 12V; 10 kΩ in series to the GPIO; 3.6 kΩ from the GPIO to GND |
+| 16 | PULSE_CONCENTRATE | J7 SIG: same circuit |
+| 17 | RS485_TX | U2 DI |
+| 18 | RS485_RX | U2 RO through 1 kΩ; 10 kΩ pull-up to 3V3 on the GPIO side |
+| 21 | RS485_DE_RE | U2 DE and RE, tied together; 1 kΩ to GND |
+| 38 | ONEWIRE_DQ | J15 DATA; 4.7 kΩ to 3V3 |
+
+Connect all four U1 GND pins to GND. Leave every other U1 GPIO, RST, TX and RX unconnected.
+
+- **I2C pull-ups R1, R2:** footprints on every board. **Leave them empty on the RO skid node** (owner, 2026-12-14). Fit them on the tank node, which has no ADS1115 boards (about 2.7 mA per line with the LCD; proposed, not an owner decision). This rests on resistor markings; the owner will change resistors later if the breadboard needs it (2026-12-14).
+- **RS485 pair:** U2 A to trunk pin 4, U2 B to trunk pin 5, short and side by side. RJ45 pins 3 and 6 stay unconnected in the harness. The shield runs from J2 to J3 and does not touch GND.
+- **RS485 bias R3, R4:** 390 Ω from A to 3V3 and from B to GND. Fit on **one board only**, at an end of the trunk.
+- **RS485 termination:** none on the carrier. Use the module's `120_S` solder jumper, only at an end of the trunk.
+
+### Analog inputs
+| ADC input | Circuit |
+|---|---|
+| U3 (0x48): ADDR to GND | A0 = feed EC, A1 = permeate EC, each through a 10 kΩ / 10 kΩ divider. A2, A3 unconnected |
+| U4 (0x49): **ADDR to 3V3** | A0 = feed, A1 = permeate, A2 = concentrate thermistor: reference resistor from 3V3 to the input, thermistor from the input to GND. A3 = 3V3 through a 10 kΩ / 10 kΩ divider |
+
+ALRT is unconnected on both. Firmware must use this channel order. It follows ADR-0012, where the fourth 0x49 channel reads the 3.3 V rail. The version 2 reference design uses A2 for the rail instead.
+
+## 5. Connectors
+The owner solders a custom harness (2026-12-14), so the carrier has **wire holes** instead of jacks and terminals: 5.08 mm pitch, 1.3 mm finished hole, so 5.08 mm screw terminals can still be fitted. Print every signal name on the silkscreen, and put a pair of 3 mm cable-tie holes beside each group for strain relief. The barrel jack and RJ45 jacks are part of the harness.
+
+| Ref | Purpose | Pins, in order |
+|---|---|---|
+| J1 | 24 V supply input | +, -. Label "24 V ONLY - ONE SUPPLY" |
+| J2, J3 | Trunk IN and OUT, in parallel | 24V (RJ45 pins 1, 2), GND (7, 8), A (4), B (5), SHIELD. Label "RO BUS - 24V". The harness follows `hardware/interconnect/pinout.yaml` |
+| J4 | 24 V to external buck | 24V, GND |
+| J5 | 5 V from external buck | 5V, GND |
+| J6, J7 | Permeate and concentrate flow meters | 12V, SIG, GND |
+| J8, J9 | Feed and permeate EC modules | 5V, SIG, GND |
+| J10, J11, J12 | Feed, permeate and concentrate thermistors | T+, GND |
+| J13 | Pressure transmitter | P+, P- |
+| J14 | LCD, in the backpack's order | GND, 5V, SDA (U5 HV1), SCL (U5 HV2) |
+| J15 | 1-Wire | 3V3, DATA, GND. The cable's "+5V" wire carries 3.3 V |
+| J16 | Buttons | GPIO10, GPIO47, GND |
+| J17, J18 | HX711 A and B, tank node only | 5V (to VCC), 3V3 (to VDD), DOUT, SCK, GND |
+
+- The meters' built-in thermistors can use J11 and J12, so J6 and J7 do not depend on whether they are used.
+- Load cells connect to the HX711 boards directly. The carrier has no load-cell terminals.
+- Keep J4 and J5 well apart: swapping them puts 24 V on the 5 V rail.
+
+## 6. Carrier parts
+Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footprints per board.
+
+| Part | Qty | Use |
+|---|---|---|
+| 10 kΩ | 14 | EC dividers 4, 3V3 divider 2, pulse series 2, node ID 4, GPIO18 pull-up 1, pressure 1 |
+| 4.7 kΩ | 3 | 1-Wire 1; I2C 2 (empty on the RO skid node) |
+| 1 kΩ | 4 | GPIO18 series, GPIO21 pull-down, HX711 DOUT 2 (tank node only) |
+| 2.2 kΩ, 3.6 kΩ | 2 each | Flow pulses. Provisional until a real meter is measured |
+| 390 Ω | 2 | RS485 bias, one board only |
+| 470 Ω, 0.5 W | 1 | Pressure loop, J13 P- to R_sense. **Sacrificial:** raise it off the board, away from other parts |
+| 100 Ω, 0.1 %, 0.25 W | 1 | R_sense, to GND |
+| Thermistor reference | 3 | TBD; equals the thermistor's nominal resistance |
+| C1: 22 µF solid tantalum, at least 10 V, radial | 1 | U1 3V3 to GND, close to the pin. + to 3V3 |
+| 0.33 µF, 50 V, X7R or film, radial | 1 | U9 input to GND |
+| 0.1 µF, 50 V, X7R or film, radial | 2 | U9 output to GND; GPIO1 to GND |
+| U9: L7812, TO-220 | 1 | Upright, with clearance for a clip-on heatsink. About 0.6-0.7 W at the 50 mA meter allowance |
+| F1: 1 A fast glass fuse, 3.6 × 10 mm, axial | 1 | The owner's part, soldered in. Pad spacing TBD from its leads |
+| JP1 and 2-pin jumper cap | 1 | USB jumper |
+| Node-ID wire links | 4 positions | |
+| Test points | 6 | 24V, 12V, 5V, 3V3, GND, GPIO2 |
+
+## 7. Gates
+**Before layout**
+- [x] All module dimensions are in section 2. The U2 and U5 row spacings are the nearest 2.54 mm multiples to the measurements, and the owner confirmed both on a hole grid.
+
+**Before applying power**
+- [ ] Power brick: check output voltage and polarity with a meter. Version 1 has no reverse-polarity protection.
+- [ ] U6, if fitted: check its corner labels against the carrier silkscreen.
+
+**Before ordering**
+- [ ] The complete ADR-0012 breadboard test. It also settles the pulse resistor values and whether 5.0 V is enough.
+- [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
+- [ ] ESP32 header `walk`.
+- [ ] KiCad ERC and DRC clean, and the netlist checked against section 4.
+- [ ] 1:1 paper print with every real module and connector placed on it.
