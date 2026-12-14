@@ -86,10 +86,10 @@ def test_esp32_power_pins(nets: dict[str, set[str]]) -> None:
 def test_rails_reach_only_the_specified_pins(nets: dict[str, set[str]]) -> None:
     assert {p for p in nets["+24V"] if p[0] not in "T"} == {"F1.2", "J2.1", "J3.1", "J4.1", "J13.1", "U6.2", "U9.1", "C2.1"}
     ics_5v = {p for p in nets["+5V"] if p[0] in "UJ"}
-    assert ics_5v == {"U6.4", "U5.9", "J5.1", "J8.1", "J9.1", "J14.2", "J17.1", "J18.1", "JP1.1"}
+    assert ics_5v == {"U6.4", "U5.9", "J5.1", "J8.1", "J9.1", "J14.2", "U8.5", "JP1.1"}
     assert {p for p in nets["+12V"] if p[0] in "UJ"} == {"U9.3", "J6.1", "J7.1"}
     ics_3v3 = {p for p in nets["+3V3"] if p[0] in "UJ"}
-    assert ics_3v3 == {"U1.1", "U1.2", "U2.5", "U3.1", "U4.1", "U4.5", "U5.3", "J15.1", "J17.2", "J18.2"}
+    assert ics_3v3 == {"U1.1", "U1.2", "U2.5", "U3.1", "U4.1", "U4.5", "U5.3", "U7.10", "J15.1"}
 
 
 def test_trunk_and_rs485(nets: dict[str, set[str]], values: dict[str, str]) -> None:
@@ -149,14 +149,25 @@ def test_onewire_node_id_and_hx711(nets: dict[str, set[str]], values: dict[str, 
     for i in range(4):
         assert f"LK{i}.1" in nets[f"NODE_ID_{i}"] and f"LK{i}.2" in nets["GND"]
         assert between(nets, values, f"NODE_ID_{i}", "+3V3") == ["10k"]
-    for jack, k in (("J17", "A"), ("J18", "B")):
-        assert between(nets, values, net_of(nets, f"{jack}.3"), f"HX711_{k}_DOUT") == ["1k"]
-        assert f"{jack}.4" in nets[f"HX711_{k}_SCK"]
+    for i, net in enumerate(("LC_EXC_P", "LC_EXC_N", "LC_SIG_N", "LC_SIG_P")):  # E+, E-, A-, A+ (ADR-0003)
+        assert nets[net] == {f"J17.{i + 1}", f"U7.{i + 1}"}
+    assert not any(pin in pins for pins in nets.values() if len(pins) > 1 for pin in ("U7.5", "U7.6"))  # B-, B+ unused
+    assert "U7.7" in nets["GND"]
+    assert between(nets, values, net_of(nets, "U7.8"), "HX711_DOUT") == ["1k"]
+    assert "U7.9" in nets["HX711_SCK"]
+
+
+def test_presence_radar(nets: dict[str, set[str]], values: dict[str, str]) -> None:
+    assert between(nets, values, net_of(nets, "U8.1"), "RADAR_RX") == ["1k"]  # radar TX
+    assert "U8.2" in nets["RADAR_TX"]  # radar RX
+    assert between(nets, values, net_of(nets, "U8.3"), "RADAR_OUT") == ["1k"]
+    assert "U8.4" in nets["GND"]
+    assert "TP6.1" in nets["RADAR_OUT"]
 
 
 def test_resistor_counts_match_spec(values: dict[str, str]) -> None:
     counts = Counter(value for ref, value in values.items() if ref[0] == "R")
-    expected = {"10k": 14, "4.7k": 3, "1k": 4, "2.2k": 2, "3.6k": 2, "390": 2, "470 0.5W": 1, "100 0.1%": 1, "TBD": 3}
+    expected = {"10k": 14, "4.7k": 3, "1k": 5, "2.2k": 2, "3.6k": 2, "390": 2, "470 0.5W": 1, "100 0.1%": 1, "TBD": 3}
     assert counts == expected
 
 
