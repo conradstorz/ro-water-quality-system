@@ -94,7 +94,11 @@ r 448 704 576 704 0 1000
 207 576 640 544 640 4 3V3
 r 576 640 576 704 0 10000
 207 576 704 608 704 4 GPIO18\sRX
-r 448 816 560 816 0 10000
+r 448 816 560 816 0 1000
+207 560 768 528 768 4 3V3
+r 560 768 560 816 0 10000
+207 448 640 416 640 4 3V3
+r 448 640 448 704 0 10000
 207 560 816 592 816 4 GPIO21\sDE/RE
 g 448 816 448 832 0 0
 x 816 592 1008 592 4 18 EC\sinputs\s(ADS1115\s0x48)
@@ -177,8 +181,8 @@ s 1552 1024 1552 1088 0 1 false
 g 1552 1088 1552 1104 0 0
 207 1552 1024 1584 1024 4 GPIO7
 38 62 0 0.0038 0.0205 Pressure\sloop\scurrent\s(A)
-38 99 0 0 5 EC1\smodule\soutput\s(V)
-38 104 0 0 5 EC2\smodule\soutput\s(V)
-38 120 0 1000 33000 T\sfeed\sthermistor\s(ohm)
-38 125 0 1000 33000 T\spermeate\sthermistor\s(ohm)
-38 130 0 1000 33000 T\sconc\sthermistor\s(ohm)
+38 103 0 0 5 EC1\smodule\soutput\s(V)
+38 108 0 0 5 EC2\smodule\soutput\s(V)
+38 124 0 1000 33000 T\sfeed\sthermistor\s(ohm)
+38 129 0 1000 33000 T\spermeate\sthermistor\s(ohm)
+38 134 0 1000 33000 T\sconc\sthermistor\s(ohm)

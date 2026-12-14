@@ -22,8 +22,8 @@ gpio:
   5: {signal: NODE_ID_1, kind: id_jumper}
   6: {signal: NODE_ID_2, kind: id_jumper}
   7: {signal: NODE_ID_3, kind: id_jumper}
-  8: {signal: I2C_SDA, kind: i2c, note: "4.7 kohm pull-up to 3.3 V"}
-  9: {signal: I2C_SCL, kind: i2c, note: "4.7 kohm pull-up to 3.3 V"}
+  8: {signal: I2C_SDA, kind: i2c, note: "4.7 kohm pull-up to 3.3 V; version 1: unfitted on the RO skid node (ADR-0012)"}
+  9: {signal: I2C_SCL, kind: i2c, note: "4.7 kohm pull-up to 3.3 V; version 1: unfitted on the RO skid node (ADR-0012)"}
   10: {signal: BTN_NEXT, kind: button}
   11: {signal: HX711_A_DOUT, kind: hx711, series_ohm: 1000}
   12: {signal: HX711_A_SCK, kind: hx711}
@@ -33,12 +33,12 @@ gpio:
   16: {signal: PULSE_CONCENTRATE, kind: pcnt, series_ohm: 10000, note: "version 1: the 10 kohm divider resistor (ADR-0012)"}
   17: {signal: RS485_TX, kind: rs485, note: "UART1 TXD"}
   18: {signal: RS485_RX, kind: rs485, series_ohm: 1000, note: "UART1 RXD, 10 kohm pull-up"}
-  21: {signal: RS485_DE_RE, kind: rs485, note: "10 kohm pull-down, driver off at boot"}
+  21: {signal: RS485_DE_RE, kind: rs485, note: "version 1: 1 kohm pull-down, driver off at boot despite the module's 10 kohm pull-up (ADR-0012)"}
   38: {signal: ONEWIRE_DQ, kind: onewire, note: "direct GPIO, 4.7 kohm pull-up to 3.3 V (ADR-0012 version 1)"}
   47: {signal: BTN_HOLD, kind: button}
 i2c_addresses:
   DS2482-100: 0x18  # reference design only; not fitted in version 1 (ADR-0012)
   ADS1115_EC: 0x48
   ADS1115_THERMISTOR: 0x49
-  LCD_PCF8574: "0x20-0x27 (PCF8574) or 0x38-0x3F (PCF8574A), via a level shifter"
+  LCD_PCF8574: "0x20-0x27 (PCF8574) or 0x38-0x3F (PCF8574A), via a level shifter; the owner's module is marked 0x20"
 status_led: board on-board WS2812 RGB LED on GPIO48 (RMT); no carrier pin

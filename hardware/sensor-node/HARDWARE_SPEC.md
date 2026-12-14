@@ -18,7 +18,7 @@ Decision record: `docs/decisions/ADR-0012-sensor-node-carrier.md`. Circuits, can
 - LCD: I2C through a TI PCA9306 level translator (3.3 V to 5 V), because the PCF8574 backpack needs VIH 0.7 × VCC. The I2C bus runs at 100 kHz.
 - Diagnostic buttons: NEXT on GPIO10, HOLD on GPIO47. Each has a 10 kohm pull-up, 100 nF and 1 kohm (1 ms RC), and TPD1E10B06 ESD protection; firmware debounces at 20 ms. Display-only.
 - Flow meter: CF-B7, 5-15 V, supplied at 12 V (owner decision 2026-11-30) from a supply separate from the 5 V rail (regulator type free, part TBD, ADR-0012); never 24 V (`hardware/plumbing/FLOW_METER_CF-B7.md`; G1/2 BSPP plumbing, not NPT).
-- Owner facts still open: flow-meter output type, EC module output range, thermistor nominal resistance, load-cell bridge resistance, LCD module, 1-Wire connector cavities.
+- Owner facts still open: flow-meter output type, EC module output range, thermistor nominal resistance, load-cell bridge resistance, LCD character ROM, 1-Wire connector cavities.
 ## Node types
 One carrier board serves all node types; the firmware profile selects the front end.
 - RO skid (unit 1, `node_type` 0): 2 × ADS1115 (EC on one, thermistors on the other), 2 pulse inputs on ESP32 PCNT, 2 EC modules, 2 thermistors, RO feed pressure on ESP32 GPIO1 (ADR-0010).

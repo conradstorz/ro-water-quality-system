@@ -191,8 +191,22 @@ r 976 832 1056 832 0 1000
 r 1056 784 1056 832 0 10000
 207 1056 832 1088 832 4 GPIO18\sRX
 207 1104 896 1072 896 4 GPIO21\sDE
-r 1104 896 1184 896 0 10000
+r 1104 896 1184 896 0 1000
 g 1184 896 1184 912 0 0
+x 624 904 912 904 4 11 module's\sown\s10k\spull-ups\s(measured)
+207 976 832 976 864 4 node\sRO
+207 656 928 624 928 4 3V3
+r 656 928 656 976 0 10000
+207 656 976 688 976 4 GPIO21\sDE
+207 784 928 752 928 4 3V3
+r 784 928 784 976 0 10000
+207 784 976 816 976 4 node\sRO
+207 896 928 864 928 4 3V3
+r 896 928 896 976 0 10000
+207 896 976 928 976 4 A
+207 976 928 944 928 4 3V3
+r 976 928 976 976 0 10000
+207 976 976 1008 976 4 B
 x 1280 560 1368 560 4 18 RS485\strunk
 207 1312 600 1280 600 4 3V3
 s 1312 600 1312 648 0 0 false
@@ -446,11 +460,11 @@ g 2320 1472 2320 1488 0 0
 R 1760 1584 1728 1584 0 2 3 1.65 1.65 0 0.5
 r 1760 1584 1856 1584 0 1000
 207 1856 1584 1888 1584 4 GPIO13\sDOUT\sB
-38 286 0 0 16 RO\sfeed\spressure\s(bar)
-38 303 0 0 5 EC1\smodule\soutput\s(V)
-38 308 0 0 5 EC2\smodule\soutput\s(V)
-38 316 0 1000 33000 T\sfeed\sthermistor\s(ohm)
-38 321 0 1000 33000 T\sperm\sthermistor\s(ohm)
-38 326 0 1000 33000 T\sconc\sthermistor\s(ohm)
-38 425 0 350 352 Load\scell\sA\sgauge\s(ohm)
-38 438 0 350 352 Load\scell\sB\sgauge\s(ohm)
+38 300 0 0 16 RO\sfeed\spressure\s(bar)
+38 317 0 0 5 EC1\smodule\soutput\s(V)
+38 322 0 0 5 EC2\smodule\soutput\s(V)
+38 330 0 1000 33000 T\sfeed\sthermistor\s(ohm)
+38 335 0 1000 33000 T\sperm\sthermistor\s(ohm)
+38 340 0 1000 33000 T\sconc\sthermistor\s(ohm)
+38 439 0 350 352 Load\scell\sA\sgauge\s(ohm)
+38 452 0 350 352 Load\scell\sB\sgauge\s(ohm)

@@ -1,6 +1,6 @@
 # Carrier version 1: through-hole PCB specification
 
-**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. Ready for schematic capture; **not ready to order**, see "Gates".
+**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. The PCB layout is not started. **Not ready to order**, see "Gates".
 
 ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo.
 
@@ -27,7 +27,7 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 | U7, U8 | HX711, tank node only | Proposed: no socket. Each board is off the carrier, on five wire holes (J17, J18), so its size does not matter | Board model. VCC and VDD must be separate (ADR-0012) |
 
 ### Pin orders
-Seen from the component side. Mark pin 1 and the module outline on the silkscreen.
+Seen from the component side, with the first row listed on the left and each row listed from top to bottom (U1: antenna up). U3 and U4: pins along the bottom edge, listed left to right. Checked against the owner's photos. Mark pin 1 and the module outline on the silkscreen.
 
 - **U1, row A:** 3V3, 3V3, RST, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, 5Vin, GND.
 - **U1, row B:** GND, TX, RX, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19, GND, GND. 3V3 in row A is opposite GND in row B.
@@ -139,5 +139,6 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 - [ ] The complete ADR-0012 breadboard test. It also settles the pulse resistor values and whether 5.0 V is enough.
 - [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
 - [ ] ESP32 header `walk`.
-- [ ] KiCad ERC and DRC clean, and the netlist checked against section 4.
+- [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
+- [ ] KiCad DRC clean.
 - [ ] 1:1 paper print with every real module and connector placed on it.

@@ -23,11 +23,11 @@ A part stays if normal operation needs it. Dividers and level shifters stay, bec
 | Pins | `hardware/sensor-node/pinout.yaml` |
 | 24 V input | Barrel jack, then a 1 A fuse, then the trunk and this board. It is the only fuse. One supply at a time (ADR-0013) |
 | Trunk | Two RJ45 jacks in parallel (`hardware/interconnect/pinout.yaml`) |
-| 5 V | The owner's external buck module, on 2-pin terminals |
+| 5 V | One buck module: the owner's external LM2596 on 2-pin terminals (first choice), or the owner's small fixed 5 V module soldered to the board (owner, 2026-12-14). The PCB has places for both; **fit only one** |
 | USB jumper | A 2-pin jumper in the 5 V feed to the ESP32 board |
 | 3.3 V capacitor | 22 µF solid tantalum, at least 10 V, from the ESP32 board's 3V3 pin to GND, close to the pin. It keeps the board's 1117 regulator stable. It is polarized: + to 3V3 |
 | 12 V for flow meters | L7812 (TO-220) from 24 V, with 0.33 µF from input to GND and 0.1 µF from output to GND, both 50 V X7R ceramic or film, close to the pins. The meter supply has no 24 V position, because the CF-B7 is rated 5-15 V |
-| RS485 | 3.3 V module (MAX3485 or SP3485 type) with direction-control pins; 10 kΩ pull-down on GPIO21. GPIO18 (RX) has 1 kΩ in series from the module and a 10 kΩ pull-up to 3.3 V on the GPIO side, because the module's receiver output floats while the node transmits |
+| RS485 | 3.3 V module (MAX3485 or SP3485 type) with direction-control pins; 1 kΩ pull-down on GPIO21, strong enough to hold the driver off at boot against the 10 kΩ pull-up on the owner's module (`hardware/sensor-node/CARRIER_V1_PARTS.md`). GPIO18 (RX) has 1 kΩ in series from the module and a 10 kΩ pull-up to 3.3 V on the GPIO side, because the module's receiver output floats while the node transmits |
 | RS485 idle bias | 390 Ω from A to 3.3 V and 390 Ω from B to GND, at one end of the trunk only. The MAX3485 is guaranteed fail-safe only with open inputs, not on a terminated idle bus. Count any bias resistors already on the modules |
 | Module supplies | 3.3 V: both ADS1115 modules, the RS485 module, HX711 VDD and the level shifter's low side. 5 V: HX711 VCC, the LCD and the level shifter's high side |
 | Flow pulses (2) | 2.2 kΩ pull-up to 12 V, 10 kΩ in series to the GPIO, 3.6 kΩ from the GPIO to GND. The 10 kΩ also limits current into the pin, so there is no separate 1 kΩ |
@@ -36,11 +36,11 @@ A part stays if normal operation needs it. Dividers and level shifters stay, bec
 | Pressure, 4-20 mA | Loop with a 470 Ω, 0.5 W series resistor between terminal P− and the 100 Ω sense resistor, which GPIO1 reads (ADR-0010, version 1 amendment). The 470 Ω is sacrificial: a wiring fault may destroy it |
 | 1-Wire | GPIO38 directly, 4.7 kΩ pull-up to 3.3 V, devices powered from 3.3 V (ADR-0009) |
 | Load cells (2) | Sockets for SparkFun HX711 boards with SJ2 open; tank node only. 1 kΩ in series from each DOUT to GPIO11 and GPIO13 |
-| I2C pull-ups | 4.7 kΩ from SDA (GPIO8) and from SCL (GPIO9) to 3.3 V, on the carrier; bus at 100 kHz |
+| I2C pull-ups | 4.7 kΩ from SDA (GPIO8) and from SCL (GPIO9) to 3.3 V, on the carrier; bus at 100 kHz. Left empty on the RO skid node, where the modules' own pull-ups are enough (owner, 2026-12-14; confirm by measuring the modules) |
 | LCD | I2C through a BSS138 level-shifter module |
 | Node ID | Wire links on GPIO4-7, with 10 kΩ pull-ups |
 | Buttons | Not fitted; GPIO10 and GPIO47 go to header pins |
-| Field wiring | 5.08 mm screw terminals. The 1-Wire plug goes on the cable |
+| Field wiring | Wire holes at 5.08 mm pitch for a custom harness that the owner solders (owner, 2026-12-14). The RJ45 jacks, barrel jack and 1-Wire plug are on the harness, not the PCB |
 
 **Pulse input levels (calculated):** with a 12 V supply, an open-collector output gives 12 × 3.6 / 15.8 = 2.73 V and a 12 V push-pull output gives 12 × 3.6 / 13.6 = 3.18 V. Both are above the 2.48 V the ESP32 needs (0.75 × 3.3 V). The meter must sink about 5.5 mA. The resistor values are provisional until a real meter is measured; an output of 5 V or less needs different values.
 
@@ -88,5 +88,5 @@ Worked circuits for most of these are in `hardware/sensor-node/CARRIER_CIRCUIT_R
 - EC module output range. The 10 kΩ / 10 kΩ divider is safe up to 5.5 V.
 - Thermistor nominal resistance, which sets the reference resistors.
 - Load-cell bridge resistance.
-- LCD module.
-- The buck's model and its continuous current rating (at least 1.5 A).
+- The buck module's continuous current rating (at least 1.5 A). Neither of the owner's modules (LM2596S-ADJ, small fixed 5 V) has a verified rating, and the small one's 5.0 V output must first pass the breadboard test.
+- Module details and measurements: `hardware/sensor-node/CARRIER_V1_PARTS.md`. PCB footprints, nets and connectors: `hardware/sensor-node/CARRIER_V1_PCB_SPEC.md`.

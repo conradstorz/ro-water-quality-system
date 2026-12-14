@@ -62,7 +62,7 @@ Added 2026-11-23. Replace every hardware TBD with a specific part, value or meas
 - [ ] **RO membrane** datasheet: permeate back-pressure limit (`docs/safety/SAFETY_REQUIREMENTS.md`), recovery limit.
 - [ ] **Plumbing:** pressure ratings, low-crack check valve, relief discharge routing (`hardware/plumbing/PROCESS_AND_INSTRUMENTATION.md`).
 - [ ] **Power supplies:** 24 V (trunk and controller) and 12 V (valves, coil) models and ratings (`hardware/power/POWER_AND_WIRING.md`).
-- [ ] **LCD module:** 20×4 I²C backpack part and its character ROM (A00 assumption in ADR-0011).
+- [ ] **LCD module:** character ROM (A00 assumption in ADR-0011). The part is a 2004A with HW-061 I²C backpack at 0x20 (owner, 2026-12-14).
 - [ ] **Trunk cable and 1-Wire connector:** RJ45 cable type, and the Nilight connector's cavity numbering and ratings.
 
 ### Claude to design (sensor-node carrier board; no owner facts needed)

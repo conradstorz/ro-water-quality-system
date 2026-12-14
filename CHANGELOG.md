@@ -157,3 +157,11 @@
 - ADR-0012: added a 22 µF tantalum on the ESP32 board's 3V3 pin, 4.7 kΩ I2C pull-ups with a 3 mA per line limit, a 10 kΩ pull-up on GPIO18, 1 kΩ series resistors on GPIO11, 13 and 18, and L7812 capacitors of 0.33 µF (input) and 0.1 µF (output).
 - ADR-0010 and ADR-0012: added a sacrificial 470 Ω, 0.5 W resistor on the P- side of the version 1 pressure loop.
 - `pinout.yaml`: the series resistor on GPIO15 and 16 is the 10 kΩ pulse divider resistor, not a separate 1 kΩ. No pin or protocol change.
+
+## Carrier version 1 parts and simulation — 2026-12-14
+- Added `hardware/sensor-node/CARRIER_V1_PARTS.md`: the owner's MAX3485 module (pinout) and LM2596S-ADJ buck, measurements still needed, and what blocks the PCB layout. Added the ADS1115 board, 4-channel level shifter and 2004A LCD (0x20); the TXB0108 shifter is not for I2C.
+- Added `hardware/sensor-node/CARRIER_V1_PCB_SPEC.md`: through-hole PCB footprints, nets, connectors, parts and open gates. External connections are wire holes for the owner's soldered harness (ADR-0012).
+- Added the carrier version 1 KiCad schematic and module footprints in `hardware/sensor-node/kicad/`, and a netlist test that skips when KiCad is not installed. No PCB layout yet.
+- ADR-0012 (owner): the PCB takes either the external LM2596 or the small on-board 5 V buck, never both; the carrier's I2C pull-ups stay empty on the RO skid node.
+- Added Falstad simulations of the carrier in `hardware/sensor-node/sim/`.
+- ADR-0012, `pinout.yaml`: the version 1 pull-down on GPIO21 (RS485 DE/RE) is now 1 kΩ instead of 10 kΩ, because the owner's MAX3485 module has a 10 kΩ pull-up on DE. No pin or protocol change.
