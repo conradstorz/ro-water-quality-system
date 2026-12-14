@@ -152,3 +152,8 @@
 - ADR-0012 is now the version 1 spec (owner decisions): through-hole parts and socketed modules, no fault protection beyond one 1 A fuse, supervised use only, and a breadboarded RO skid node before ordering boards. Fault protection, the sealed box and buttons are deferred to version 2.
 - ADR-0013: multi-supply injection deferred to version 2; version 1 allows one 24 V supply at a time. ADR-0009 and ADR-0010 gain version 1 circuits: 1-Wire directly on GPIO38, and a bare 4-20 mA loop.
 - `pinout.yaml`: GPIO38 is now 1-Wire. Third thermistor input added. No protocol change.
+
+## Carrier version 1 pull-ups and capacitors — 2026-12-14
+- ADR-0012: added a 22 µF tantalum on the ESP32 board's 3V3 pin, 4.7 kΩ I2C pull-ups with a 3 mA per line limit, a 10 kΩ pull-up on GPIO18, 1 kΩ series resistors on GPIO11, 13 and 18, and L7812 capacitors of 0.33 µF (input) and 0.1 µF (output).
+- ADR-0010 and ADR-0012: added a sacrificial 470 Ω, 0.5 W resistor on the P- side of the version 1 pressure loop.
+- `pinout.yaml`: the series resistor on GPIO15 and 16 is the 10 kΩ pulse divider resistor, not a separate 1 kΩ. No pin or protocol change.

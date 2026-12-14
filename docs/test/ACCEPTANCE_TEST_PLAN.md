@@ -11,7 +11,7 @@
 ## RO feed pressure (monitoring only, ADR-0010)
 - Inject 4.0, 12.0 and 20.0 mA with a loop calibrator; confirm 0, 116.0 and 232.1 psi (0.40, 1.20 and 2.00 V at GPIO1) within calibration tolerance (TBD).
 - **Carrier version 2 only; this would damage a version 1 board (ADR-0012).** Measure the LM317 limit with P+ shorted to P- (expect about 29 mA, 28-30 mA) and the GPIO1 voltage (expect below 3.0 V).
-- Open loop (0 mA), overrange (> 20.5 mA) and, **on carrier version 2 only**, shorted transmitter terminals (on version 1 this burns the sense resistor): each sets fault bit 5 and clears validity bit 6; the 24 V trunk and other nodes stay up.
+- Open loop (0 mA), overrange (> 20.5 mA) and, **on carrier version 2 only**, shorted transmitter terminals (on version 1 this overloads the sacrificial 470 ohm resistor): each sets fault bit 5 and clears validity bit 6; the 24 V trunk and other nodes stay up.
 - **Carrier version 2 only; this would damage a version 1 board (ADR-0012).** P- shorted to +24 V through a current-limited bench supply: PTC trips, GPIO1 stays clamped, ESP32 keeps running.
 - With pressure not installed, no pressure fault is raised. With any pressure fault, `production_permitted` is unchanged unless the controller config requires pressure.
 ## 1-Wire (monitoring only, ADR-0009)

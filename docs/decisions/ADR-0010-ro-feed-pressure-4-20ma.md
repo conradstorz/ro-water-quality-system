@@ -7,15 +7,18 @@
 **Facts (owner-supplied):** Lefoo LFT2000, RO feed, 0-16 bar, 2-wire 4-20 mA, 24 V trunk, direct ESP32 ADC input. No other transmitter specifications are known.
 
 ## Version 1 amendment (owner, 2026-12-14, ADR-0012)
-Carrier version 1 uses the bare loop, without the LM317 limiter, the PTC or the BAT54S clamp:
+Carrier version 1 uses a loop with one series resistor, without the LM317 limiter, the PTC or the BAT54S clamp:
 ```
 +24V (after the board fuse) -> terminal P+ -> LFT2000 -> terminal P-
-  -> R_sense 100 ohm 0.1 % -> GND
+  -> R_series 470 ohm, 0.5 W metal film -> R_sense 100 ohm 0.1 %, 0.25 W -> GND
 R_sense top -> 10 kohm -> GPIO1 (ADC1_CH0); 100 nF GPIO1-GND
 ```
 - Scaling, valid range, fault handling and registers do not change.
-- **"Why a short is a reading, not damage" below does not apply to version 1.** Shorting P+ to P- puts 24 V across R_sense (240 mA, about 5.8 W). That burns the resistor and may damage GPIO1. Wire the loop with the power off.
-- The bench checks for limiter current and shorted terminals apply only to version 2. Never do the shorted-terminal test on version 1.
+- **"Why a short is a reading, not damage" below does not apply to version 1.** Wire the loop with the power off.
+- **R_series is sacrificial (owner, 2026-12-14).** It sits on the P- side so that it limits both P+ shorted to P- and P- touching +24 V. Either fault gives 24 V / 570 ohm = 42 mA: 0.18 W and 4.2 V at R_sense, and well under 1 mA into GPIO1 through the 10 kohm. The channel reads overrange. R_series then dissipates 0.83 W, above its rating, so it may overheat, drift or fail. Mount it clear of the board and other parts, and replace it after such a fault. In normal use it dissipates 0.20 W at 20.5 mA.
+- P+ shorted to GND blows the board's 1 A fuse.
+- The transmitter sees 24 - 0.0205 x 570 = 12.3 V at 20.5 mA. Published LFT2000 minimums are 8 V and 10 V; check the label of the real part, and the trunk voltage at the node.
+- The bench checks for limiter current and shorted terminals apply only to version 2. Do not do the shorted-terminal test on version 1: it overloads R_series.
 
 The rest of this ADR describes the protected circuit for version 2.
 

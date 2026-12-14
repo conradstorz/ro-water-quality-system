@@ -22,15 +22,15 @@ gpio:
   5: {signal: NODE_ID_1, kind: id_jumper}
   6: {signal: NODE_ID_2, kind: id_jumper}
   7: {signal: NODE_ID_3, kind: id_jumper}
-  8: {signal: I2C_SDA, kind: i2c}
-  9: {signal: I2C_SCL, kind: i2c}
+  8: {signal: I2C_SDA, kind: i2c, note: "4.7 kohm pull-up to 3.3 V"}
+  9: {signal: I2C_SCL, kind: i2c, note: "4.7 kohm pull-up to 3.3 V"}
   10: {signal: BTN_NEXT, kind: button}
   11: {signal: HX711_A_DOUT, kind: hx711, series_ohm: 1000}
   12: {signal: HX711_A_SCK, kind: hx711}
   13: {signal: HX711_B_DOUT, kind: hx711, series_ohm: 1000}
   14: {signal: HX711_B_SCK, kind: hx711}
-  15: {signal: PULSE_PERMEATE, kind: pcnt, series_ohm: 1000}
-  16: {signal: PULSE_CONCENTRATE, kind: pcnt, series_ohm: 1000}
+  15: {signal: PULSE_PERMEATE, kind: pcnt, series_ohm: 10000, note: "version 1: the 10 kohm divider resistor (ADR-0012)"}
+  16: {signal: PULSE_CONCENTRATE, kind: pcnt, series_ohm: 10000, note: "version 1: the 10 kohm divider resistor (ADR-0012)"}
   17: {signal: RS485_TX, kind: rs485, note: "UART1 TXD"}
   18: {signal: RS485_RX, kind: rs485, series_ohm: 1000, note: "UART1 RXD, 10 kohm pull-up"}
   21: {signal: RS485_DE_RE, kind: rs485, note: "10 kohm pull-down, driver off at boot"}

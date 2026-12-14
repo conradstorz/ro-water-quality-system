@@ -84,7 +84,7 @@ Designed 2026-11-23; the circuits are in `hardware/sensor-node/CARRIER_CIRCUIT_R
 - [ ] 1-Wire maximum cable length and device count.
 - [ ] Sensor-node ESP32-S3 board (ADR-0012, Stage D list): what drives the three discrete LEDs; whether 5Vin passes through an SL diode; SL diode orientation (USB back-feed); IN-OUT and USB-OTG jumpers open; 1117 temperature and actual dropout; 3V3 oscillation; USB plus trunk coexistence. (Genuine N16R8 and CH343 bridge closed 2026-11-25 by esptool; RGB LED on GPIO48 closed 2026-11-25 by the factory firmware review.) Owner facts: EC modules, LCD module and any 5 V flow meter must accept 5.40 V.
 - [ ] Finish the bring-up probe on the sensor-node board (`firmware/bringup/README.md`). The report, PSRAM test, eFuse, 32 kHz crystal and BOOT = GPIO0 were recorded in ADR-0012 on 2026-11-25. Still to do: watch the discrete LEDs during `sweep`, the RST button, the header `walk`, the `bringup_wifi` antenna scan, and native USB under the probe. Separately, find whether QIO works with flash vendor 0x1C.
-- [ ] Pressure loop: ADC at 4/12/20 mA and open loop (acceptance plan). Limiter current and shorted loop are for carrier version 2 only; a short damages version 1.
+- [ ] Pressure loop: ADC at 4/12/20 mA and open loop (acceptance plan). Limiter current and shorted loop are for carrier version 2 only; a short overloads version 1's sacrificial series resistor.
 
 ### Firmware-side TBDs tied to hardware
 - [ ] Pinned Arduino-ESP32 and ESP32 PlatformIO platform versions (ADR-0007; issue #17).

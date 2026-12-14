@@ -403,6 +403,31 @@ def test_adr_is_proposed_and_monitoring_only() -> None:
     assert REFERENCE.name in text
 
 
+def test_adr_version_1_support_parts_match_pinout() -> None:
+    text = ADR12.read_text(encoding="utf-8")
+    rows = {ln.split("|")[1].strip(): ln for ln in text.splitlines() if ln.startswith("| ")}
+    assert "22 µF" in rows["3.3 V capacitor"] and "3V3 pin" in rows["3.3 V capacitor"]
+    assert "0.33 µF from input" in rows["12 V for flow meters"]
+    assert "0.1 µF from output" in rows["12 V for flow meters"]
+    assert "4.7 kΩ" in rows["I2C pull-ups"]
+    assert "10 kΩ pull-up" in rows["RS485"] and "1 kΩ in series" in rows["RS485"]
+    pins = gpio()
+    assert [pins[p]["series_ohm"] for p in (11, 13, 18)] == [1000] * 3
+    assert [pins[p]["series_ohm"] for p in (15, 16)] == [10000] * 2
+
+
+def test_version_1_pressure_series_resistor() -> None:
+    r_series, r_sense = 470, 100
+    assert 24 - 0.0205 * (r_series + r_sense) > 10  # higher published LFT2000 minimum supply
+    assert 0.0205**2 * r_series < 0.5  # normal use is within the 0.5 W rating
+    fault_a = 24 / (r_series + r_sense)
+    assert fault_a**2 * r_sense < 0.25  # the sense resistor survives a short
+    assert (fault_a * r_sense - 3.3) / 10e3 < 1e-3  # current into GPIO1
+    assert "470 Ω, 0.5 W" in ADR12.read_text(encoding="utf-8")
+    adr10 = ADR12.with_name("ADR-0010-ro-feed-pressure-4-20ma.md").read_text(encoding="utf-8")
+    assert "R_series 470 ohm, 0.5 W" in adr10
+
+
 def test_reference_is_not_binding_and_keeps_calculated_parts() -> None:
     text = REFERENCE.read_text(encoding="utf-8")
     assert "**Not binding.**" in text
