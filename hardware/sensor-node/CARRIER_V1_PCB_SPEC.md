@@ -1,6 +1,6 @@
 # Carrier version 1: through-hole PCB specification
 
-**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. The PCB layout is not started. **Not ready to order**, see "Gates".
+**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. A first PCB layout is in `kicad/carrier-v1.kicad_pcb`; the owner has not reviewed it. **Not ready to order**, see "Gates".
 
 ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo.
 
@@ -10,11 +10,11 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 | Build | 2 layers, 1.6 mm FR4, 1 oz copper, HASL; KiCad sources in `hardware/sensor-node/` |
 | Assembly | Hand-soldered. Every carrier part is through-hole; modules plug into 2.54 mm sockets, except U6 |
 | Variants | One PCB. RO skid and tank nodes differ only in what is fitted |
-| Outline, mounting holes, cable edges | No owner limit given. Proposed: the smallest outline that fits, four M3 holes, trunk and power on one edge, field wiring on the opposite edge |
+| Outline, mounting holes, cable edges | First layout: 125.6 × 124 mm, four M3 holes 4 mm in from the corners. Seen from the top with the antenna up: power and trunk on the left edge, field wiring on the right, LCD, HX711 and 1-Wire on the bottom, buttons at the top left |
 | Ground | GND pour on both layers, stitched |
 | Antenna | No copper on either layer, and no parts, under or beside the ESP32 antenna. It extends 7 mm past that board's PCB edge. Put it at a carrier edge |
-| USB | Both ESP32 USB ports must be reachable with the board in its sockets. They do not overhang the ESP32 board (owner, 2026-12-14). Put no tall parts in front of them, so that a cable plug fits |
-| Trace width (proposed) | 24 V, 5 V and their returns at least 2 mm or a pour; 12 V and 3.3 V at least 1 mm; signals 0.3 mm |
+| USB | Both ESP32 USB ports must be reachable with the board in its sockets. They do not overhang the ESP32 board (owner, 2026-12-14). Keep socketed modules out of the area in front of them, so that a cable plug fits |
+| Trace width (proposed) | 24 V, 5 V and their returns at least 2 mm or a pour; 12 V and 3.3 V at least 1 mm; signals 0.4 mm. Clearance at least 0.2 mm |
 
 ## 2. Module footprints
 | Ref | Module | Footprint | Still open |
@@ -140,5 +140,6 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 - [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
 - [ ] ESP32 header `walk`.
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
-- [ ] KiCad DRC clean.
-- [ ] 1:1 paper print with every real module and connector placed on it.
+- [x] KiCad DRC clean and the board matches the schematic, checked by the same test (2026-12-14). Repeat after any board change.
+- [ ] Owner review of the layout.
+- [ ] 1:1 paper print with every real module and connector placed on it: `kicad/carrier-v1-fit-check-letter-1to1.pdf`, printed at 100 %. Lay each module parts side up: its own pin labels must match the printed ones, because a mirrored footprint would pass every software check. Make a new print after any board change.

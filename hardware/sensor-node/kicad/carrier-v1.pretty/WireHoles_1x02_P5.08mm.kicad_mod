@@ -7,6 +7,6 @@
 (fp_rect (start -5.34 -2.5) (end 5.34 10) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "d3993d1f-b017-50c0-89eb-4394b3cbf52a"))
 (pad "1" thru_hole rect (at -2.54 0) (size 2.8 2.8) (drill 1.3) (layers "*.Cu" "*.Mask") (uuid "c5484812-38eb-53e7-acc9-b0e302375c3c"))
 (pad "2" thru_hole circle (at 2.54 0) (size 2.8 2.8) (drill 1.3) (layers "*.Cu" "*.Mask") (uuid "89363540-6976-518b-a80c-44bfb1a305a7"))
-(pad "" np_thru_hole circle (at -2.54 8) (size 3 3) (drill 3) (layers "*.Cu" "*.Mask") (uuid "5dfedb4b-677a-5ff5-8ac3-b21bc50a2819"))
-(pad "" np_thru_hole circle (at 2.54 8) (size 3 3) (drill 3) (layers "*.Cu" "*.Mask") (uuid "5330a58c-fd8e-5759-b378-4fff51fae571"))
+(pad "" np_thru_hole circle (at -2.54 6.3) (size 3 3) (drill 3) (layers "*.Cu" "*.Mask") (uuid "5dfedb4b-677a-5ff5-8ac3-b21bc50a2819"))
+(pad "" np_thru_hole circle (at 2.54 6.3) (size 3 3) (drill 3) (layers "*.Cu" "*.Mask") (uuid "5330a58c-fd8e-5759-b378-4fff51fae571"))
 (embedded_fonts no))

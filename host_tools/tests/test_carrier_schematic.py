@@ -1,5 +1,6 @@
-"""Carrier version 1 schematic: the KiCad netlist matches pinout.yaml and CARRIER_V1_PCB_SPEC.md."""
+"""Carrier version 1 in KiCad: the netlist matches pinout.yaml and CARRIER_V1_PCB_SPEC.md, and the board passes DRC."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -157,3 +158,14 @@ def test_resistor_counts_match_spec(values: dict[str, str]) -> None:
     counts = Counter(value for ref, value in values.items() if ref[0] == "R")
     expected = {"10k": 14, "4.7k": 3, "1k": 4, "2.2k": 2, "3.6k": 2, "390": 2, "470 0.5W": 1, "100 0.1%": 1, "TBD": 3}
     assert counts == expected
+
+
+def test_board_passes_drc_and_matches_schematic(tmp_path: Path) -> None:
+    cli = find_kicad_cli()
+    if cli is None:
+        pytest.skip("kicad-cli not installed")
+    out = tmp_path / "drc.json"
+    command = [cli, "pcb", "drc", "--schematic-parity", "--severity-error", "--format", "json", "-o", str(out)]
+    subprocess.run([*command, str(SCHEMATIC.with_suffix(".kicad_pcb"))], check=True, capture_output=True)
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["violations"] == report["unconnected_items"] == report["schematic_parity"] == []

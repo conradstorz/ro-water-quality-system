@@ -161,7 +161,8 @@
 ## Carrier version 1 parts and simulation — 2026-12-14
 - Added `hardware/sensor-node/CARRIER_V1_PARTS.md`: the owner's MAX3485 module (pinout) and LM2596S-ADJ buck, measurements still needed, and what blocks the PCB layout. Added the ADS1115 board, 4-channel level shifter and 2004A LCD (0x20); the TXB0108 shifter is not for I2C.
 - Added `hardware/sensor-node/CARRIER_V1_PCB_SPEC.md`: through-hole PCB footprints, nets, connectors, parts and open gates. External connections are wire holes for the owner's soldered harness (ADR-0012).
-- Added the carrier version 1 KiCad schematic and module footprints in `hardware/sensor-node/kicad/`, and a netlist test that skips when KiCad is not installed. No PCB layout yet.
+- Added the carrier version 1 KiCad schematic and module footprints in `hardware/sensor-node/kicad/`, and a netlist test that skips when KiCad is not installed.
+- Added a first carrier version 1 PCB layout (125.6 × 124 mm, 2 layers), a board check in the same test, and a 1:1 fit-check print. Not reviewed or ordered.
 - ADR-0012 (owner): the PCB takes either the external LM2596 or the small on-board 5 V buck, never both; the carrier's I2C pull-ups stay empty on the RO skid node.
 - Added Falstad simulations of the carrier in `hardware/sensor-node/sim/`.
 - ADR-0012, `pinout.yaml`: the version 1 pull-down on GPIO21 (RS485 DE/RE) is now 1 kΩ instead of 10 kΩ, because the owner's MAX3485 module has a 10 kΩ pull-up on DE. No pin or protocol change.
