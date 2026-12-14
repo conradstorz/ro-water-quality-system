@@ -107,7 +107,7 @@ The owner solders a custom harness (2026-12-14). Field wiring lands on **2.54 mm
 
 - The meters' built-in thermistors can use J11 and J12, so J6 and J7 do not depend on whether they are used.
 - Keep J4 and J5 well apart: swapping them puts 24 V on the 5 V rail. They are at opposite corners: J4 low on the left edge, J5 at the top right.
-- A plug on a 2.54 mm header fits either way round, and on the wrong header. Version 1 has no reverse-polarity protection. **Open for the owner:** keyed or polarized headers for J1, J4 and J5.
+- A plug on a 2.54 mm header fits either way round, and on the wrong header. Version 1 has no reverse-polarity protection. No keyed headers (owner, 2026-12-14): J1, J4 and J5 stay plain headers, kept apart on the board, and the harness must be checked before power is applied.
 
 ## 6. Carrier parts
 Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footprints per board.
