@@ -5,7 +5,7 @@
 **Decision:** Every **sensor node** is built on one **carrier board** design, the same for every node type. Version 1 favors a simple board, few SMD parts and low fabrication cost. This ADR fixes only what is listed here. Worked circuits, calculations and measured board facts are in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, which is not binding. Older references to "ADR-0012 section N" mean section N of that file.
 
 ## Decided
-- **Processor:** the owner's generic ESP32-S3 N16R8 board, DevKitC-1 pin-compatible, on headers.
+- **Processor:** the project's preferred ESP32-S3 board (owner, 2026-12-14): the generic ESP32-S3 N16R8 board with silkscreen "ESP32-S3 2025-V1.4", on headers. Its pin order matches the DevKitC-1, but its header rows are 25.4 mm apart. Measured dimensions are in `hardware/sensor-node/CARRIER_V1_DESIGN_NOTES.md`.
 - **Pins:** `hardware/sensor-node/pinout.yaml` is the GPIO map.
 - **5 V supply:** an external buck converter, not on the carrier board.
 - **Flow-meter supply:** 12 V, separate from the 5 V supply. The regulator type is free, linear or switching. The supply jumper has no 24 V position, because the CF-B7 is rated 5-15 V.

@@ -143,3 +143,7 @@
 - ADR-0012 and ADR-0013 now hold only decisions, hard limits and open items. The circuits, calculations, candidate parts and measured board facts moved to `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, which is not binding.
 - Limits removed: on-board 5 V buck (now external), DIN-rail housing (now a sealed wall box), required DS2482-100 1-Wire chip, switching-only 12 V meter supply, and fixed part numbers. The flow-meter supply jumper loses its 24 V position.
 - Added `GLOSSARY.md` and the carrier version 1 session notes. No pin, protocol or safety rule changed.
+
+## Preferred ESP32-S3 board and its dimensions — 2026-12-14
+- ADR-0012: the generic ESP32-S3 N16R8 board with silkscreen "ESP32-S3 2025-V1.4" is the project's preferred ESP32-S3 board (owner decision).
+- Recorded the owner's measurements in the carrier version 1 notes: header rows 25.4 mm apart (not the 22.86 mm estimated from the photo), 2 x 22 pins at 2.54 mm, PCB 28 x 57 mm, antenna 7 mm past the edge.
