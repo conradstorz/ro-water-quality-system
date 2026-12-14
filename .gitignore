@@ -19,3 +19,11 @@ logs/*
 firmware/bringup/sdkconfig.bringup*
 firmware/bringup/dependencies.lock
 firmware/bringup/managed_components/
+
+# KiCad local state
+*.kicad_prl
+*-backups/
+fp-info-cache
+~*.lck
+_autosave-*
+\#auto_saved_files#

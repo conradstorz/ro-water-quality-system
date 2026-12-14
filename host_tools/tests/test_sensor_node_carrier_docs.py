@@ -1,4 +1,4 @@
-"""Sensor-node carrier board (ADR-0012): GPIO map, arithmetic and docs stay consistent."""
+"""Sensor-node carrier (ADR-0012): GPIO map, reference-circuit arithmetic and docs stay consistent."""
 
 import re
 from pathlib import Path
@@ -8,6 +8,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 ADR12 = REPO / "docs" / "decisions" / "ADR-0012-sensor-node-carrier.md"
+REFERENCE = REPO / "hardware" / "sensor-node" / "CARRIER_CIRCUIT_REFERENCE.md"
 PINOUT = REPO / "hardware" / "sensor-node" / "pinout.yaml"
 HARDWARE_SPEC = REPO / "hardware" / "sensor-node" / "HARDWARE_SPEC.md"
 INTERCONNECT = REPO / "hardware" / "interconnect" / "NODE_BUS_INTERCONNECT.md"
@@ -114,7 +115,7 @@ def test_required_functions_present() -> None:
     assert kinds.count("i2c") == 2
     assert kinds.count("hx711") == 4
     assert kinds.count("id_jumper") == 4
-    assert "onewire" not in kinds  # DS2482-100 on I2C, no GPIO
+    assert kinds.count("onewire") == 1  # version 1 drives the bus directly (ADR-0012)
 
 
 def test_outputs_that_matter_at_boot_avoid_high_glitch_pins() -> None:
@@ -141,7 +142,7 @@ def test_i2c_addresses_are_unique() -> None:
 
 def test_adr_gpio_table_matches_yaml() -> None:
     found: dict[int, str] = {}
-    for line in ADR12.read_text(encoding="utf-8").splitlines():
+    for line in REFERENCE.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if line.startswith("|") and len(cells) == 4 and cells[0].isdigit():
             found[int(cells[0])] = cells[1]
@@ -153,7 +154,7 @@ def test_adr_gpio_table_matches_yaml() -> None:
 
 def _budget() -> list[tuple[str, str, float]]:
     rows = []
-    for line in ADR12.read_text(encoding="utf-8").splitlines():
+    for line in REFERENCE.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if line.startswith("|") and len(cells) == 4 and cells[1] in {"3V3", "5V", "24V"}:
             rows.append((cells[0], cells[1], float(cells[2])))
@@ -208,7 +209,7 @@ def test_buck_setpoint_band_and_5v_load_limits() -> None:
     assert BUCK_MIN == pytest.approx(5.222, abs=0.001)
     assert BUCK_MAX == pytest.approx(5.399, abs=0.001)
     assert BUCK_MAX <= FIVE_V_LOAD_MAX
-    text = ADR12.read_text(encoding="utf-8")
+    text = REFERENCE.read_text(encoding="utf-8")
     assert "5.22-5.40 V" in text
     assert "23.2 kΩ 0.1 %" in text
     # With 1 % feedback resistors the headroom would be 97 mV, below the criterion: hence 0.1 %.
@@ -230,14 +231,14 @@ def test_1117_dropout_headroom_without_d2() -> None:
     assert ldo_in == pytest.approx(4.772, abs=0.001)
     assert ldo_in - need >= HEADROOM_MIN_V
     assert ldo_in - (AMS1117_VOUT_MAX_V + AMS1117_DROPOUT_MAX_V) == pytest.approx(0.073, abs=0.001)
-    text = ADR12.read_text(encoding="utf-8")
+    text = REFERENCE.read_text(encoding="utf-8")
     assert "4.772 V ≥ 4.60 V" in text
     assert "**172 mV**" in text
     assert "**73 mV**" in text
 
 
 def test_d2_deleted_and_usb_rule_recorded() -> None:
-    text = ADR12.read_text(encoding="utf-8")
+    text = REFERENCE.read_text(encoding="utf-8")
     bom = text[text.index("## 8. Carrier BOM") : text.index("## 9.")]
     assert "1N5819HW" not in bom and "LM66100" not in bom
     assert "D2 is deleted" in text
@@ -267,7 +268,7 @@ def test_fuse_above_budget_with_margin() -> None:
     assert MF_R065_HOLD_A[60] >= budget_a
     low_input = BUCK_V * _total("5V") / 1000 / ETA / (18 - D1_VF) + (30.2 + 50.0) / 1000
     assert MF_R065_HOLD_A[50] > low_input
-    assert "MF-R065" in ADR12.read_text(encoding="utf-8")
+    assert "MF-R065" in REFERENCE.read_text(encoding="utf-8")
 
 
 def test_tvs_clamp_below_buck_abs_max() -> None:
@@ -277,7 +278,7 @@ def test_tvs_clamp_below_buck_abs_max() -> None:
 
 def test_ldo_thermal_numbers() -> None:
     assert round(BUCK_MAX, 2) == BUCK_V
-    text = ADR12.read_text(encoding="utf-8")
+    text = REFERENCE.read_text(encoding="utf-8")
     i_cont = (_total("3V3") - 355.0 + 107.9) / 1000
     p_off = (BUCK_V - 3.3) * i_cont
     assert f"{p_off:.3f} W" in text
@@ -398,6 +399,38 @@ def test_adr_is_proposed_and_monitoring_only() -> None:
     text = ADR12.read_text(encoding="utf-8")
     assert "**Status:** Proposed" in text
     assert "monitoring hardware" in text
+    assert "no 24 V position" in text
+    assert REFERENCE.name in text
+
+
+def test_adr_version_1_support_parts_match_pinout() -> None:
+    text = ADR12.read_text(encoding="utf-8")
+    rows = {ln.split("|")[1].strip(): ln for ln in text.splitlines() if ln.startswith("| ")}
+    assert "22 µF" in rows["3.3 V capacitor"] and "3V3 pin" in rows["3.3 V capacitor"]
+    assert "0.33 µF from input" in rows["12 V for flow meters"]
+    assert "0.1 µF from output" in rows["12 V for flow meters"]
+    assert "4.7 kΩ" in rows["I2C pull-ups"]
+    assert "10 kΩ pull-up" in rows["RS485"] and "1 kΩ in series" in rows["RS485"]
+    pins = gpio()
+    assert [pins[p]["series_ohm"] for p in (11, 13, 18)] == [1000] * 3
+    assert [pins[p]["series_ohm"] for p in (15, 16)] == [10000] * 2
+
+
+def test_version_1_pressure_series_resistor() -> None:
+    r_series, r_sense = 470, 100
+    assert 24 - 0.0205 * (r_series + r_sense) > 10  # higher published LFT2000 minimum supply
+    assert 0.0205**2 * r_series < 0.5  # normal use is within the 0.5 W rating
+    fault_a = 24 / (r_series + r_sense)
+    assert fault_a**2 * r_sense < 0.25  # the sense resistor survives a short
+    assert (fault_a * r_sense - 3.3) / 10e3 < 1e-3  # current into GPIO1
+    assert "470 Ω, 0.5 W" in ADR12.read_text(encoding="utf-8")
+    adr10 = ADR12.with_name("ADR-0010-ro-feed-pressure-4-20ma.md").read_text(encoding="utf-8")
+    assert "R_series 470 ohm, 0.5 W" in adr10
+
+
+def test_reference_is_not_binding_and_keeps_calculated_parts() -> None:
+    text = REFERENCE.read_text(encoding="utf-8")
+    assert "**Not binding.**" in text
     for part in (
         "ESP32-S3 2025-V1.4",
         "DevKitC-1-N16R8",
@@ -422,7 +455,7 @@ def test_adr_is_proposed_and_monitoring_only() -> None:
 def test_adr_has_no_tbd_in_closed_sections() -> None:
     section = ""
     bad = []
-    for line in ADR12.read_text(encoding="utf-8").splitlines():
+    for line in REFERENCE.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
             section = line
             continue
@@ -448,7 +481,7 @@ def test_interconnect_doc_rom_notation_and_budget() -> None:
 
 def test_board_photos_are_in_repo_and_cited() -> None:
     reference = REPO / "hardware" / "sensor-node" / "reference"
-    text = ADR12.read_text(encoding="utf-8")
+    text = REFERENCE.read_text(encoding="utf-8")
     for view in ("top", "bottom", "ldo-1117-closeup", "sl-diodes-closeup"):
         name = f"esp32-s3-n16r8-board-v1.4-{view}.jpg"
         assert (reference / name).is_file(), name
@@ -456,7 +489,7 @@ def test_board_photos_are_in_repo_and_cited() -> None:
 
 
 def test_board_bench_items_listed() -> None:
-    bench = ADR12.read_text(encoding="utf-8").split("- **Bench (Stage D):**")[1]
+    bench = REFERENCE.read_text(encoding="utf-8").split("- **Bench (Stage D):**")[1]
     for item in (
         "RGB LED GPIO",
         "5Vin passes through an SL diode",

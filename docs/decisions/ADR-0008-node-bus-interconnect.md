@@ -20,4 +20,6 @@
 
 **Amended by ADR-0013 (2026-11-30):** the trunk is no longer fed by one supply at the controller. A 24 V supply may be plugged into a barrel jack on any node (or at the controller), several at once through OR-ing diodes; the controller may run from the trunk.
 
+**Carrier version 1 (2026-12-14, ADR-0012):** the THVD1450 is replaced by a MAX3485 or SP3485 type module, whose receiver is not guaranteed to read a terminated idle bus as high. Version 1 therefore needs the bias resistors, at one end of the trunk only. The node fuse is also left out.
+
 **TBD (do not guess):** maximum trunk length, voltage drop and measured per-node current (Stage D); whether the controller needs the bias (Stage D); whether to use the isolated footprint (verify the ground scheme in Stage D); supply choice for valves and contactor coil.

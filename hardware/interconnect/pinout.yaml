@@ -28,6 +28,8 @@ onewire:
       cavity: TBD
   rating_voltage: TBD
   rating_current: TBD
+  # The power, polyfuse, pull_up, gpio, series_resistor and esd entries below describe the reference design (carrier version 2).
+  carrier_v1: GPIO38 drives DATA directly, 4.7 kohm pull-up to 3.3 V, devices powered from 3.3 V on the "+5V" wire, no polyfuse, series resistor or ESD part (ADR-0012)
   power: node 5V rail, non-parasitic
   polyfuse: Bourns MF-R010, 0.10 A hold, 0.20 A trip at 23 C, 60 V (ADR-0012)
   pull_up: DS2482-100 internal RWPU 1000-1675 ohm to 3.3 V with active pullup; external pull-up unfitted (ADR-0012)

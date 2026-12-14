@@ -10,9 +10,9 @@
 - Pressure gauge comparison, disconnect and ADC saturation.
 ## RO feed pressure (monitoring only, ADR-0010)
 - Inject 4.0, 12.0 and 20.0 mA with a loop calibrator; confirm 0, 116.0 and 232.1 psi (0.40, 1.20 and 2.00 V at GPIO1) within calibration tolerance (TBD).
-- Measure the LM317 limit with P+ shorted to P- (expect about 29 mA, 28-30 mA) and the GPIO1 voltage (expect below 3.0 V).
-- Open loop (0 mA), shorted transmitter terminals and overrange (> 20.5 mA): each sets fault bit 5 and clears validity bit 6; the 24 V trunk and other nodes stay up.
-- P- shorted to +24 V through a current-limited bench supply: PTC trips, GPIO1 stays clamped, ESP32 keeps running.
+- **Carrier version 2 only; this would damage a version 1 board (ADR-0012).** Measure the LM317 limit with P+ shorted to P- (expect about 29 mA, 28-30 mA) and the GPIO1 voltage (expect below 3.0 V).
+- Open loop (0 mA), overrange (> 20.5 mA) and, **on carrier version 2 only**, shorted transmitter terminals (on version 1 this overloads the sacrificial 470 ohm resistor): each sets fault bit 5 and clears validity bit 6; the 24 V trunk and other nodes stay up.
+- **Carrier version 2 only; this would damage a version 1 board (ADR-0012).** P- shorted to +24 V through a current-limited bench supply: PTC trips, GPIO1 stays clamped, ESP32 keeps running.
 - With pressure not installed, no pressure fault is raised. With any pressure fault, `production_permitted` is unchanged unless the controller config requires pressure.
 ## 1-Wire (monitoring only, ADR-0009)
 - Device add: a new device appears and `onewire_scan_generation` increments, `onewire_device_count` rises. Slots are sorted by ROM ascending, so a new device with a lower ROM shifts the indices of the others; controller bindings are by ROM, never by slot index.
@@ -29,8 +29,8 @@
 - With names pushed, the LCD shows each label in columns 1-11 with column 20 free; unnamed devices show `?FF-SSSS`.
 
 ## Sensor-node power (ADR-0012)
-- USB operating rule (owner decision 2026-11-25): connect USB only while the 24 V trunk is powered; for USB work without trunk power, take the board out of the carrier first. The carrier has no diode between its 5 V rail and the board's 5Vin pin.
-- With the trunk powered, measure 5V_CARRIER (expect 5.22-5.40 V) and the 1117 input during Wi-Fi TX bursts (must stay at or above 4.60 V; ADR-0012 section 2.1).
+- USB operating rule (owner decision 2026-11-25): connect USB only while the 24 V trunk is powered; for USB work without trunk power, take the board out of the carrier first, or pull the USB jumper on carrier version 1 (ADR-0012). The carrier has no diode between its 5 V rail and the board's 5Vin pin.
+- With the trunk powered, measure 5V_CARRIER (expect 5.22-5.40 V, the reference-design band) and the 1117 input during Wi-Fi TX bursts (must stay at or above 4.60 V; ADR-0012 section 2.1).
 - With the trunk powered and USB connected, confirm no current flows from 5V_CARRIER into the USB host (SL diode orientation).
 
 ## Actuators and safety

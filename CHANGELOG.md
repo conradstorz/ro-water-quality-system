@@ -138,3 +138,31 @@
 ## Controller probe: Modbus master test — 2026-12-02
 - `firmware/controller_bringup`: `modbus read <unit> <3|4> <addr> <count>` and `modbus poll <n> [period_ms]` make the probe a read-only Modbus RTU master at 19200 8E1 (FC03/FC04 only, constants from `ro_registers.hpp`). They report outcome counts, self-echo, reply gaps and timing. Frames end on the expected length, never on a gap. UART1 RX buffer raised to 1024 bytes. Built only; not yet run on the board.
 - `ro-tools sim --serial ... --stats SECONDS`: the PC end prints `rtu: requests= responses= bad_frames= echo_stripped= silent=` periodically and on exit. No protocol change.
+
+## Carrier ADRs shortened — 2026-12-14
+- ADR-0012 and ADR-0013 now hold only decisions, hard limits and open items. The circuits, calculations, candidate parts and measured board facts moved to `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, which is not binding.
+- Limits removed: on-board 5 V buck (now external), DIN-rail housing (now a sealed wall box), required DS2482-100 1-Wire chip, switching-only 12 V meter supply, and fixed part numbers. The flow-meter supply jumper loses its 24 V position.
+- Added `GLOSSARY.md` and the carrier version 1 session notes. No pin, protocol or safety rule changed.
+
+## Preferred ESP32-S3 board and its dimensions — 2026-12-14
+- ADR-0012: the generic ESP32-S3 N16R8 board with silkscreen "ESP32-S3 2025-V1.4" is the project's preferred ESP32-S3 board (owner decision).
+- Recorded the owner's measurements in the carrier version 1 notes: header rows 25.4 mm apart (not the 22.86 mm estimated from the photo), 2 x 22 pins at 2.54 mm, PCB 28 x 57 mm, antenna 7 mm past the edge.
+
+## Carrier version 1 settled as a proof of concept — 2026-12-14
+- ADR-0012 is now the version 1 spec (owner decisions): through-hole parts and socketed modules, no fault protection beyond one 1 A fuse, supervised use only, and a breadboarded RO skid node before ordering boards. Fault protection, the sealed box and buttons are deferred to version 2.
+- ADR-0013: multi-supply injection deferred to version 2; version 1 allows one 24 V supply at a time. ADR-0009 and ADR-0010 gain version 1 circuits: 1-Wire directly on GPIO38, and a bare 4-20 mA loop.
+- `pinout.yaml`: GPIO38 is now 1-Wire. Third thermistor input added. No protocol change.
+
+## Carrier version 1 pull-ups and capacitors — 2026-12-14
+- ADR-0012: added a 22 µF tantalum on the ESP32 board's 3V3 pin, 4.7 kΩ I2C pull-ups with a 3 mA per line limit, a 10 kΩ pull-up on GPIO18, 1 kΩ series resistors on GPIO11, 13 and 18, and L7812 capacitors of 0.33 µF (input) and 0.1 µF (output).
+- ADR-0010 and ADR-0012: added a sacrificial 470 Ω, 0.5 W resistor on the P- side of the version 1 pressure loop.
+- `pinout.yaml`: the series resistor on GPIO15 and 16 is the 10 kΩ pulse divider resistor, not a separate 1 kΩ. No pin or protocol change.
+
+## Carrier version 1 parts and simulation — 2026-12-14
+- Added `hardware/sensor-node/CARRIER_V1_PARTS.md`: the owner's MAX3485 module (pinout) and LM2596S-ADJ buck, measurements still needed, and what blocks the PCB layout. Added the ADS1115 board, 4-channel level shifter and 2004A LCD (0x20); the TXB0108 shifter is not for I2C.
+- Added `hardware/sensor-node/CARRIER_V1_PCB_SPEC.md`: through-hole PCB footprints, nets, connectors, parts and open gates. External connections are wire holes for the owner's soldered harness (ADR-0012).
+- Added the carrier version 1 KiCad schematic and module footprints in `hardware/sensor-node/kicad/`, and a netlist test that skips when KiCad is not installed.
+- Added a first carrier version 1 PCB layout (125.6 × 124 mm, 2 layers), a board check in the same test, and a 1:1 fit-check print. Not reviewed or ordered.
+- ADR-0012 (owner): the PCB takes either the external LM2596 or the small on-board 5 V buck, never both; the carrier's I2C pull-ups stay empty on the RO skid node.
+- Added Falstad simulations of the carrier in `hardware/sensor-node/sim/`.
+- ADR-0012, `pinout.yaml`: the version 1 pull-down on GPIO21 (RS485 DE/RE) is now 1 kΩ instead of 10 kΩ, because the owner's MAX3485 module has a 10 kΩ pull-up on DE. No pin or protocol change.

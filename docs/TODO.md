@@ -62,11 +62,13 @@ Added 2026-11-23. Replace every hardware TBD with a specific part, value or meas
 - [ ] **RO membrane** datasheet: permeate back-pressure limit (`docs/safety/SAFETY_REQUIREMENTS.md`), recovery limit.
 - [ ] **Plumbing:** pressure ratings, low-crack check valve, relief discharge routing (`hardware/plumbing/PROCESS_AND_INSTRUMENTATION.md`).
 - [ ] **Power supplies:** 24 V (trunk and controller) and 12 V (valves, coil) models and ratings (`hardware/power/POWER_AND_WIRING.md`).
-- [ ] **LCD module:** 20×4 I²C backpack part and its character ROM (A00 assumption in ADR-0011).
+- [ ] **LCD module:** character ROM (A00 assumption in ADR-0011). The part is a 2004A with HW-061 I²C backpack at 0x20 (owner, 2026-12-14).
 - [ ] **Trunk cable and 1-Wire connector:** RJ45 cable type, and the Nilight connector's cavity numbering and ratings.
 
 ### Claude to design (sensor-node carrier board; no owner facts needed)
-Designed 2026-11-23 in `docs/decisions/ADR-0012-sensor-node-carrier.md` (Proposed). Where a design part is done but an owner fact remains, the box is ticked and the remaining fact is noted.
+**Version 1 is settled (2026-12-14):** ADR-0012 defines it. Next step: breadboard one complete RO skid node, then draw the schematic. The items below describe the reference design in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, the starting point for version 2.
+
+Designed 2026-11-23; the circuits are in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`. Where a design part is done but an owner fact remains, the box is ticked and the remaining fact is noted.
 - [x] Full GPIO map for the ESP32-S3 carrier: avoid strapping pins (0, 3, 45, 46), USB (19/20) and JTAG (39-42); keep GPIO1 for pressure (ADR-0010); reserve two GPIOs for the diagnostic buttons (section above). Recorded in `hardware/sensor-node/pinout.yaml` (generic ESP32-S3 N16R8 board, DevKitC-1 pin-compatible, owner-supplied 2026-11-25; buttons on GPIO10 and GPIO47).
 - [x] Trunk input stage: fuse, reverse-polarity protection, TVS, 24→5 V buck, 3.3 V regulator, per-node current budget. Budget 305.6 mA from 24 V; confirm by measurement in Stage D. 3.3 V comes from the board's 1117 LDO, fed directly from the buck at 5.31 V; D2 deleted, USB only while the trunk is powered (reworked 2026-11-25).
 - [x] RS485: transceiver part, bias resistor values at the controller, termination plan including the controller's jumper (ADR-0008). Whether bias is fitted depends on the Stage D idle-bus check.
@@ -78,11 +80,11 @@ Designed 2026-11-23 in `docs/decisions/ADR-0012-sensor-node-carrier.md` (Propose
 
 ### Bench measurements (Stage D)
 - [ ] Maximum trunk length, voltage drop, per-node current.
-- [ ] Idle-bus bias check; whether the controller board already biases RS485.
+- [ ] Idle-bus bias check (carrier version 1 nodes need the bias, ADR-0012); whether the controller board already biases RS485.
 - [ ] 1-Wire maximum cable length and device count.
 - [ ] Sensor-node ESP32-S3 board (ADR-0012, Stage D list): what drives the three discrete LEDs; whether 5Vin passes through an SL diode; SL diode orientation (USB back-feed); IN-OUT and USB-OTG jumpers open; 1117 temperature and actual dropout; 3V3 oscillation; USB plus trunk coexistence. (Genuine N16R8 and CH343 bridge closed 2026-11-25 by esptool; RGB LED on GPIO48 closed 2026-11-25 by the factory firmware review.) Owner facts: EC modules, LCD module and any 5 V flow meter must accept 5.40 V.
 - [ ] Finish the bring-up probe on the sensor-node board (`firmware/bringup/README.md`). The report, PSRAM test, eFuse, 32 kHz crystal and BOOT = GPIO0 were recorded in ADR-0012 on 2026-11-25. Still to do: watch the discrete LEDs during `sweep`, the RST button, the header `walk`, the `bringup_wifi` antenna scan, and native USB under the probe. Separately, find whether QIO works with flash vendor 0x1C.
-- [ ] Pressure loop: limiter current, ADC at 4/12/20 mA, shorted and open loop (acceptance plan).
+- [ ] Pressure loop: ADC at 4/12/20 mA and open loop (acceptance plan). Limiter current and shorted loop are for carrier version 2 only; a short overloads version 1's sacrificial series resistor.
 
 ### Firmware-side TBDs tied to hardware
 - [ ] Pinned Arduino-ESP32 and ESP32 PlatformIO platform versions (ADR-0007; issue #17).
