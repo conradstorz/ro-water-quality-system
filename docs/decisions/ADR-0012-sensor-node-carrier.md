@@ -29,13 +29,13 @@ A part stays if normal operation needs it. Dividers and level shifters stay, bec
 | 12 V for flow meters | L7812 (TO-220) from 24 V, with 0.33 µF from input to GND and 0.1 µF from output to GND, both 50 V X7R ceramic or film, close to the pins. The meter supply has no 24 V position, because the CF-B7 is rated 5-15 V |
 | RS485 | 3.3 V module (MAX3485 or SP3485 type) with direction-control pins; 1 kΩ pull-down on GPIO21, strong enough to hold the driver off at boot against the 10 kΩ pull-up on the owner's module (`hardware/sensor-node/CARRIER_V1_PARTS.md`). GPIO18 (RX) has 1 kΩ in series from the module and a 10 kΩ pull-up to 3.3 V on the GPIO side, because the module's receiver output floats while the node transmits |
 | RS485 idle bias | 390 Ω from A to 3.3 V and 390 Ω from B to GND, at one end of the trunk only. The MAX3485 is guaranteed fail-safe only with open inputs, not on a terminated idle bus. Count any bias resistors already on the modules |
-| Module supplies | 3.3 V: both ADS1115 modules, the RS485 module, HX711 VDD and the level shifter's low side. 5 V: HX711 VCC, the LCD and the level shifter's high side |
+| Module supplies | 3.3 V: both ADS1115 modules, the RS485 module, the HX711 board and the level shifter's low side. 5 V: the LCD and the level shifter's high side |
 | Flow pulses (2) | 2.2 kΩ pull-up to 12 V, 10 kΩ in series to the GPIO, 3.6 kΩ from the GPIO to GND. The 10 kΩ also limits current into the pin, so there is no separate 1 kΩ |
 | EC (2) | ADS1115 module at 0x48; 10 kΩ / 10 kΩ divider per input |
 | Thermistors (3: feed, permeate, concentrate) | ADS1115 module at 0x49; one reference resistor per input from 3.3 V. The fourth channel reads the 3.3 V rail through a 10 kΩ / 10 kΩ divider |
 | Pressure, 4-20 mA | Loop with a 470 Ω, 0.5 W series resistor between terminal P− and the 100 Ω sense resistor, which GPIO1 reads (ADR-0010, version 1 amendment). The 470 Ω is sacrificial: a wiring fault may destroy it |
 | 1-Wire | GPIO38 directly, 4.7 kΩ pull-up to 3.3 V, devices powered from 3.3 V (ADR-0009) |
-| Load cells (2) | Sockets for SparkFun HX711 boards with SJ2 open; tank node only. 1 kΩ in series from each DOUT to GPIO11 and GPIO13 |
+| Load cells (one bridge) | One HX711 board of the owner's type: green, 33.5 × 20.4 mm, a 6-pin row (E+, E−, A−, A+, B−, B+) and a 4-pin row (GND, DT, SCK, VCC) at opposite ends, a single VCC for analog and logic (owner, 2026-12-14). Mounted on the carrier by its pins, parts side up; tank node only. VCC from 3.3 V, so that DT can drive the ESP32 directly. 1 kΩ in series from DT to GPIO11; SCK on GPIO12. E+, E−, A− and A+ run to four wire holes at the board edge for the four-wire harness to the two half-bridge cells (ADR-0003); B− and B+ are not connected. GPIO13 and GPIO14 are no longer used for load cells |
 | I2C pull-ups | 4.7 kΩ from SDA (GPIO8) and from SCL (GPIO9) to 3.3 V, on the carrier; bus at 100 kHz. Left empty on the RO skid node, where the modules' own pull-ups are enough (owner, 2026-12-14; confirm by measuring the modules) |
 | LCD | I2C through a BSS138 level-shifter module |
 | Node ID | Wire links on GPIO4-7, with 10 kΩ pull-ups |
