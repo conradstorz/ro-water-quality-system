@@ -6,7 +6,20 @@
 
 **Facts (owner-supplied):** Lefoo LFT2000, RO feed, 0-16 bar, 2-wire 4-20 mA, 24 V trunk, direct ESP32 ADC input. No other transmitter specifications are known.
 
-## Circuit (per node)
+## Version 1 amendment (owner, 2026-12-14, ADR-0012)
+Carrier version 1 uses the bare loop, without the LM317 limiter, the PTC or the BAT54S clamp:
+```
++24V (after the board fuse) -> terminal P+ -> LFT2000 -> terminal P-
+  -> R_sense 100 ohm 0.1 % -> GND
+R_sense top -> 10 kohm -> GPIO1 (ADC1_CH0); 100 nF GPIO1-GND
+```
+- Scaling, valid range, fault handling and registers do not change.
+- **"Why a short is a reading, not damage" below does not apply to version 1.** Shorting P+ to P- puts 24 V across R_sense (240 mA, about 5.8 W). That burns the resistor and may damage GPIO1. Wire the loop with the power off.
+- The bench checks for limiter current and shorted terminals apply only to version 2. Never do the shorted-terminal test on version 1.
+
+The rest of this ADR describes the protected circuit for version 2.
+
+## Circuit (per node, version 2)
 ```
 +24V trunk (after node fuse / reverse-polarity / TVS)
   -> LM317 current limiter, 43 ohm 1 % OUT-ADJ      I_lim = 1.25 V / 43 ohm = 29 mA (28-30 mA over Vref 1.20-1.30 V)

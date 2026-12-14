@@ -1,5 +1,5 @@
 # Sensor node hardware specification
-> **Version 1 is being simplified (2026-12-14).** ADR-0012 holds the decisions: external 5 V buck, sealed wall box, no 24 V meter-supply position, no required 1-Wire chip. Part numbers below describe the calculated reference design in `CARRIER_CIRCUIT_REFERENCE.md`; they are candidates, not requirements.
+> **This file describes the protected reference design, the starting point for version 2.** Build version 1 from `docs/decisions/ADR-0012-sensor-node-carrier.md`, which wins wherever the two differ. Version 1 is a proof of concept with no fault protection.
 
 ## Carrier board (ADR-0012)
 Decision record: `docs/decisions/ADR-0012-sensor-node-carrier.md`. Circuits, candidate BOM, current budget and citations: `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`. GPIO map: `hardware/sensor-node/pinout.yaml`. Datasheets: `hardware/sensor-node/datasheets/`. Owner's board photos: `hardware/sensor-node/reference/`.

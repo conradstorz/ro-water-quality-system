@@ -1,5 +1,7 @@
 # Carrier board circuit reference
 
+**Version 1 does not use most of this.** ADR-0012 defines version 1, a proof of concept without fault protection. This file is the starting point for version 2.
+
 **Not binding.** This is the full text of the former ADR-0012 (2026-11-23 to 2026-11-30), moved here on 2026-12-14, plus the jack calculations from ADR-0013 (section 10). Use it for worked circuits, arithmetic, citations and measured board facts. The decisions are in `docs/decisions/ADR-0012-sensor-node-carrier.md`, and **that ADR wins wherever the two differ**. A part named here is a candidate that has been calculated, not a requirement. Older references to "ADR-0012 section N" mean section N of this file.
 
 Still valid as fact: the board facts, bench results and excluded pins in section 1, and every datasheet limit.
@@ -131,6 +133,7 @@ That leaves 20 usable pins: GPIO1, 2, 4-18, 21, 38 and 47. The map uses 18 of th
 | 17 | RS485_TX | out | UART1 TXD (IO MUX default, WROOM-1 DS Table 3) |
 | 18 | RS485_RX | in | UART1 RXD; the high glitch is an input-side concern only (section 3) |
 | 21 | RS485_DE_RE | out | not in Table 2-2; 10 kΩ pull-down keeps the driver off at boot |
+| 38 | ONEWIRE_DQ | open drain | version 1 only (ADR-0012); a spare in this reference design, which uses the DS2482-100 |
 | 47 | BTN_HOLD | in | diagnostic button 2; 3.3 V (esptool: PSRAM AP_3v3, not R8V) |
 
 - **Analog signals:** the only analog signals are on ADC1 (GPIO1, and the spare GPIO2). EC and thermistors use the ADS1115s, so no ADC2 pin is needed while Wi-Fi is active.

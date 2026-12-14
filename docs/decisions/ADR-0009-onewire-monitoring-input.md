@@ -23,6 +23,8 @@
 
 **Bench-only exception (2026-11-25):** until a DS2482-100 is on hand, the sensor-node bench slice may drive one DS18B20 directly from GPIO38, behind the same driver interface the DS2482 driver will implement (`firmware/sensor_node/README.md`). The carrier design is unchanged.
 
-**Amended by ADR-0012 (2026-12-14):** the DS2482-100 is no longer required; an ESP32-S3 GPIO may drive the bus on the carrier too. The GPIO circuit is still open.
+**Amended by ADR-0012 (2026-12-14):** the DS2482-100 is no longer required; an ESP32-S3 GPIO may drive the bus on the carrier too. The GPIO circuit is settled for version 1 below.
+
+**Version 1 circuit (owner, 2026-12-14, ADR-0012):** GPIO38 drives the bus directly, with a 4.7 kohm pull-up to 3.3 V. Devices are powered from 3.3 V, not 5 V. There is no DS2482, series resistor, fuse or ESD part. The board has screw terminals, and the Nilight plug goes on the cable. Long cables are unproven. The protocol and the monitoring-only rule do not change.
 
 **TBD (do not guess):** connector cavity numbering and voltage/current rating; maximum cable length and device count; rescan interval; supported DS2438 variants and other families.

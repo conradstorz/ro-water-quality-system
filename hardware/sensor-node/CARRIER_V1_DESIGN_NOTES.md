@@ -1,6 +1,6 @@
 # Carrier board version 1: design session notes
 
-**Paused 2026-12-14. Not a decision record.** ADR-0012 and ADR-0013 were shortened later the same day to hold only what is decided; they win over these notes. The old detail is in `CARRIER_CIRCUIT_REFERENCE.md`, and "section N" or "U1" below refer to it. Record the open items in the ADRs as they are settled, before drawing a schematic.
+**Closed 2026-12-14.** The owner settled the version 1 design later the same day; it is in ADR-0012, which wins over these notes. Keep this file for its measured board dimensions and findings. The "Resume here" and "Recommended, not answered" lists are history.
 
 **Owner's direction for version 1:** minimize SMD parts, simplify, keep fabrication cost down. The session paused because the design pass had drifted too far into detail. Start next time from the short list in "Resume here", not from the reference file's full parts list.
 

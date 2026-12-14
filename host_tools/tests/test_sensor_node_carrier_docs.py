@@ -115,7 +115,7 @@ def test_required_functions_present() -> None:
     assert kinds.count("i2c") == 2
     assert kinds.count("hx711") == 4
     assert kinds.count("id_jumper") == 4
-    assert "onewire" not in kinds  # DS2482-100 on I2C, no GPIO
+    assert kinds.count("onewire") == 1  # version 1 drives the bus directly (ADR-0012)
 
 
 def test_outputs_that_matter_at_boot_avoid_high_glitch_pins() -> None:

@@ -1,6 +1,8 @@
 # ADR-0013: 24 V trunk power injection at any node
 
-**Status:** Proposed (2026-11-30, owner decision; shortened 2026-12-14). Amends ADR-0008 (one supply at the controller). Pending circuit design and Stage D bench verification.
+**Status:** Deferred to carrier version 2 (owner, 2026-12-14). Proposed 2026-11-30; amends ADR-0008 (one supply at the controller).
+
+**Version 1 (ADR-0012):** every carrier board still has the barrel jack and can feed the whole trunk, but **only one 24 V supply may be connected to the trunk at a time**, including any supply at the main controller. Version 1 has a 1 A fuse at the jack and no diode, so a second supply could back-feed the first and a reversed supply can destroy the boards. Label each jack "24 V ONLY - ONE SUPPLY". The rest of this ADR describes version 2.
 
 **Decision:** Every **carrier board** has a 24 V barrel jack that feeds the trunk. A supply may be plugged into **any node, and into more than one at once**, and it powers every node through the trunk. The main controller may have its own supply, which feeds the trunk the same way, or it may run from the trunk.
 
@@ -23,4 +25,4 @@ The parts are not fixed. A worked starting point (1 A glass fuse, MBRS3100T3G di
 - Maximum chain current and node count.
 - Whether to add a surge clamp at the jack.
 - The trunk interface at the controller end, handled as a separate task.
-- Stage D: the fuse opens on a 24 V short and holds the measured chain current; diode temperature; voltage drop at the far node; two supplies at once; reversed adapter; 12 V adapter.
+- Stage D (version 2 boards only; several of these would destroy a version 1 board): the fuse opens on a 24 V short and holds the measured chain current; diode temperature; voltage drop at the far node; two supplies at once; reversed adapter; 12 V adapter.

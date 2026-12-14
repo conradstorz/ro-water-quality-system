@@ -99,6 +99,7 @@ def test_onewire_ratings_and_electrical_values_are_tbd():
     assert "DS2482" in ow["gpio"] and "0x18" in ow["gpio"]
     assert "33 ohm" in ow["series_resistor"]
     assert ow["power"] == "node 5V rail, non-parasitic"
+    assert "GPIO38" in ow["carrier_v1"] and "ADR-0012" in ow["carrier_v1"]
 
 
 def test_interconnect_doc_covers_onewire_and_is_not_rj45():

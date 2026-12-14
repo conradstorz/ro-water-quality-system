@@ -147,3 +147,8 @@
 ## Preferred ESP32-S3 board and its dimensions — 2026-12-14
 - ADR-0012: the generic ESP32-S3 N16R8 board with silkscreen "ESP32-S3 2025-V1.4" is the project's preferred ESP32-S3 board (owner decision).
 - Recorded the owner's measurements in the carrier version 1 notes: header rows 25.4 mm apart (not the 22.86 mm estimated from the photo), 2 x 22 pins at 2.54 mm, PCB 28 x 57 mm, antenna 7 mm past the edge.
+
+## Carrier version 1 settled as a proof of concept — 2026-12-14
+- ADR-0012 is now the version 1 spec (owner decisions): through-hole parts and socketed modules, no fault protection beyond one 1 A fuse, supervised use only, and a breadboarded RO skid node before ordering boards. Fault protection, the sealed box and buttons are deferred to version 2.
+- ADR-0013: multi-supply injection deferred to version 2; version 1 allows one 24 V supply at a time. ADR-0009 and ADR-0010 gain version 1 circuits: 1-Wire directly on GPIO38, and a bare 4-20 mA loop.
+- `pinout.yaml`: GPIO38 is now 1-Wire. Third thermistor input added. No protocol change.

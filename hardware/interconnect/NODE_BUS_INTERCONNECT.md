@@ -62,6 +62,7 @@ This connector is not for the RJ45 RO BUS. It is a separate, local sensor bus on
 - Label every plug "1-WIRE".
 - Keep 1-WIRE wiring away from the 24 V trunk and RS485 wiring.
 - Hazard: generic 3-pin automotive plugs mate with each other. Only the label and routing prevent a wrong mating.
+- **Carrier version 1 (ADR-0012):** GPIO38 drives DATA directly with a 4.7 kohm pull-up to 3.3 V. The wire named +5V carries 3.3 V. There is no polyfuse, series resistor, ESD part or DS2482. The power and bus master entries below describe the reference design for version 2.
 - Power: node 5 V rail, non-parasitic, through a Bourns MF-R010 polyfuse (0.10 A hold at 23 °C, ADR-0012).
 - Shield, if used, is continuous along the chain and bonded at one point only; the bonding location is TBD.
 - ROM notation: the `ro-tools` CLI prints a ROM as 16 hex digits in wire order, family byte first and CRC byte last (`format_rom` in `host_tools/src/ro_tools/onewire.py`). Controller bindings use that same text.
