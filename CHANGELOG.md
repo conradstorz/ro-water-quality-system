@@ -166,3 +166,7 @@
 - ADR-0012 (owner): the PCB takes either the external LM2596 or the small on-board 5 V buck, never both; the carrier's I2C pull-ups stay empty on the RO skid node.
 - Added Falstad simulations of the carrier in `hardware/sensor-node/sim/`.
 - ADR-0012, `pinout.yaml`: the version 1 pull-down on GPIO21 (RS485 DE/RE) is now 1 kΩ instead of 10 kΩ, because the owner's MAX3485 module has a 10 kΩ pull-up on DE. No pin or protocol change.
+- ADR-0003 (owner): the two front load cells are half-bridge cells joined into one full bridge on a single HX711, so the tank weight is one combined reading. The register map still has left and right channels; changing that needs a protocol version change.
+- ADR-0012 (owner): one HX711 board of the owner's type (single VCC, run from 3.3 V) mounted on the carrier, with E+, E−, A− and A+ on wire holes at the board edge, replaces the two SparkFun HX711 sockets. GPIO13 and GPIO14 are no longer used for load cells. `pinout.yaml` and the KiCad design follow with the board change.
+- Added ADR-0014 (proposed): an HLK-LD2410C presence radar on the carrier, display-only, OUT on GPIO2 and its serial link on GPIO13 and GPIO14.
+- `HARDWARE_SPEC.md`: one HX711 reading both load cells as one bridge (ADR-0003, ADR-0012), and the RO skid thermistor list matches ADR-0012.
