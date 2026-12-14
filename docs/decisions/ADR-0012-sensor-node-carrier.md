@@ -41,7 +41,7 @@ A part stays if normal operation needs it. Dividers and level shifters stay, bec
 | LCD | I2C through a BSS138 level-shifter module |
 | Node ID | Wire links on GPIO4-7, with 10 kΩ pull-ups |
 | Buttons | Not fitted; GPIO10 and GPIO47 go to header pins |
-| Field wiring | Wire holes at 5.08 mm pitch for a custom harness that the owner solders (owner, 2026-12-14). The RJ45 jacks, barrel jack and 1-Wire plug are on the harness, not the PCB |
+| Field wiring | 2.54 mm pin headers, the pitch the modules use, for a custom harness that the owner solders (owner, 2026-12-14; replaces 5.08 mm wire holes to fit the 100 × 100 mm board). The RJ45 jacks, barrel jack and 1-Wire plug are on the harness, not the PCB |
 
 **Pulse input levels (calculated):** with a 12 V supply, an open-collector output gives 12 × 3.6 / 15.8 = 2.73 V and a 12 V push-pull output gives 12 × 3.6 / 13.6 = 3.18 V. Both are above the 2.48 V the ESP32 needs (0.75 × 3.3 V). The meter must sink about 5.5 mA. The resistor values are provisional until a real meter is measured; an output of 5 V or less needs different values.
 

@@ -1,6 +1,6 @@
 # Carrier version 1: through-hole PCB specification
 
-**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. A PCB layout is in `kicad/carrier-v1.kicad_pcb`. The owner reviewed the first draft and asked for the HX711 and the presence radar to be added; the owner has not reviewed this version. **Not ready to order**, see "Gates".
+**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). Edit them in KiCad; those files are the source. A PCB layout is in `kicad/carrier-v1.kicad_pcb`. The owner reviewed the first draft and asked for the HX711 and the presence radar to be added; the owner has not reviewed this version. The owner then set a 100 × 100 mm limit, mounted the ADS1115 boards upright and moved field wiring to 2.54 mm headers (2026-12-14); the layout predates those decisions and must be redone. **Not ready to order**, see "Gates".
 
 ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo, except where a row says so.
 
@@ -10,7 +10,7 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 | Build | 2 layers, 1.6 mm FR4, 1 oz copper, HASL; KiCad sources in `hardware/sensor-node/` |
 | Assembly | Hand-soldered. Every carrier part is through-hole; modules plug into 2.54 mm sockets, except U6 |
 | Variants | One PCB. RO skid and tank nodes differ only in what is fitted |
-| Outline, mounting holes, cable edges | 125.6 × 146 mm, four M3 holes 4 mm in from the corners. Seen from the top with the antenna up: power and trunk on the left edge, field wiring on the right, load cells, LCD and 1-Wire on the bottom, buttons at the top left. U7 and U8 sit in a band above the bottom edge |
+| Outline, mounting holes, cable edges | **At most 100 × 100 mm** (owner, 2026-12-14); the current layout is 125.6 × 146 mm. Four M3 holes 4 mm in from the corners. Seen from the top with the antenna up: power and trunk on the left edge, field wiring on the right, load cells, LCD and 1-Wire on the bottom, buttons at the top left. U7 and U8 sit in a band above the bottom edge |
 | Ground | GND pour on both layers, stitched |
 | Antenna | No copper on either layer, and no parts, under or beside the ESP32 antenna. It extends 7 mm past that board's PCB edge. Put it at a carrier edge |
 | USB | Both ESP32 USB ports must be reachable with the board in its sockets. They do not overhang the ESP32 board (owner, 2026-12-14). Keep socketed modules out of the area in front of them, so that a cable plug fits |
@@ -21,7 +21,7 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 |---|---|---|---|
 | U1 | ESP32-S3 board | 2 × 22 pins, 2.54 mm pitch, rows **25.4 mm** apart; module 28 × 57 mm plus antenna. Do not use a stock DevKitC-1 footprint | `walk` test, 1:1 paper print. Height does not matter (owner, 2026-12-14) |
 | U2 | RS485, MAX3485 | 2 × 4 pins, 2.54 mm pitch, rows **25.4 mm** apart (owner measured 25 mm); module 38 × 16 mm. The RO, RE, DE, DI row is flush with a board end; the VCC, B, A, GND row is 13 mm from the opposite end (owner, 2026-12-14). Keep 2 mm clear beyond the flush row and 14 mm beyond the other | 1:1 paper print |
-| U3, U4 | ADS1115 (0x48, 0x49) | 1 × 10 pins each, 2.54 mm pitch (measured 23 mm first to last pin; 22.86 mm expected); module 28 × 17 mm. The pins are the only support, so no mounting holes. Pin row about 1 mm from one long edge (owner, 2026-12-14). Keep 2 mm clear on that side of the row and 16 mm on the other, which allows for error in the 1 mm | 1:1 paper print |
+| U3, U4 | ADS1115 (0x48, 0x49) | 1 × 10 pins each, 2.54 mm pitch (measured 23 mm first to last pin; 22.86 mm expected); module 28 × 17 mm. The pins are the only support, so no mounting holes. Pin row about 1 mm from one long edge (owner, 2026-12-14). **Mounted upright** on its straight header, the board standing 17 mm above the carrier (owner, 2026-12-14). Keep about 2.5 mm clear on each side of the row, plus the module's thickness with its parts on the side it faces | 1:1 paper print |
 | U5 | 4-channel level shifter, the small LV/HV board. **Not the TXB0108** | 2 × 6 pins, 2.54 mm pitch, rows **10.16 mm** apart (owner measured 10 mm, 2026-12-14); module 15 × 12 mm, pin rows along the 15 mm sides | 1:1 paper print |
 | U6 | Small 5 V buck, optional | 4 plated holes in a rectangle: **9 mm** between + and -, **14 mm** between input and output ends. Mount on short wires, which tolerate the 1 mm measurement resolution. Keep 20 × 15 mm clear around it (an allowance, not a measured outline) | 1:1 paper print |
 | U7 | HX711, the owner's green board; tank node only | Board 33.5 × 20.4 mm (owner). A 6-pin row (E+, E-, A-, A+, B-, B+) and a 4-pin row (GND, DT, SCK, VCC), 2.54 mm pitch, at opposite short ends. The owner measured the rows 3.3 mm and 4.6 mm from the ends, which puts them 25.6 mm apart; drawn at **25.4 mm**. The 4-pin row lines up with pins 2-5 of the 6-pin row, **from a photo**. Soldered by its pins, parts side up; its two mounting holes are not used | 1:1 paper print |
@@ -87,7 +87,7 @@ Connect all four U1 GND pins to GND. Leave every other U1 GPIO, RST, TX and RX u
 ALRT is unconnected on both. Firmware must use this channel order. It follows ADR-0012, where the fourth 0x49 channel reads the 3.3 V rail. The version 2 reference design uses A2 for the rail instead.
 
 ## 5. Connectors
-The owner solders a custom harness (2026-12-14), so the carrier has **wire holes** instead of jacks and terminals: 5.08 mm pitch, 1.3 mm finished hole, so 5.08 mm screw terminals can still be fitted. Print every signal name on the silkscreen, and put a pair of 3 mm cable-tie holes beside each group for strain relief. The barrel jack and RJ45 jacks are part of the harness.
+The owner solders a custom harness (2026-12-14). Field wiring lands on **2.54 mm pin headers**, the pitch the modules use (owner, 2026-12-14), instead of the earlier 5.08 mm wire holes. Print every signal name on the silkscreen, and put a pair of 3 mm cable-tie holes beside each group for strain relief. The barrel jack and RJ45 jacks are part of the harness.
 
 | Ref | Purpose | Pins, in order |
 |---|---|---|
