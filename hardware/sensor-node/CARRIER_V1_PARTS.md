@@ -64,7 +64,7 @@ The owner deferred the remaining resistance checks and the brick's plug size (20
 - [ ] Power brick: output rating, polarity, and plug outer and inner diameter. ADR-0012's barrel jack depends on it.
 
 ## Still needed before ordering the PCB
-- ESP32 board: the header `walk` and a 1:1 paper print. The USB connectors do not overhang, and height does not matter (owner, 2026-12-14).
+- ESP32 board: the header `walk` and a 1:1 paper print, both passed (owner, 2026-12-14). The USB connectors do not overhang, and height does not matter (owner, 2026-12-14).
 
 These do not block the layout, because they only change which resistor is fitted: the thermistor reference value, the flow-pulse values, and the EC divider.
 
