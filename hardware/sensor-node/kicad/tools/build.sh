@@ -38,6 +38,20 @@ step "DRC, removing dangling stitching vias"
 "$KPY" "$TOOLS/prune.py" "$W/out/carrier-v1.kicad_pcb" "$CLI" || exit 1
 cp "$W/out/carrier-v1.kicad_pcb" "$KD/carrier-v1.kicad_pcb"
 
+step "Gerbers and drill files"
+# Fresh folder each build, so no stale layer survives; the zip in kicad/fab/ is what goes to the board house.
+rm -rf "$W/fab"; mkdir -p "$W/fab" "$KD/fab"
+"$CLI" pcb export gerbers --layers F.Cu,B.Cu,F.Mask,B.Mask,F.SilkS,B.SilkS,Edge.Cuts --subtract-soldermask --check-zones -o "$W/fab/" "$KD/carrier-v1.kicad_pcb" >/dev/null || exit 1
+"$CLI" pcb export drill --format excellon --excellon-units mm --excellon-separate-th --generate-map --map-format pdf -o "$W/fab/" "$KD/carrier-v1.kicad_pcb" >/dev/null || exit 1
+uv run --no-project python -c "
+import sys, zipfile
+from pathlib import Path
+src = Path(sys.argv[1]); files = sorted(f for f in src.iterdir() if f.suffix != '.pdf')
+with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as z:
+    for f in files: z.write(f, f.name)
+print('zip:', ', '.join(f.name for f in files))" "$W/fab" "$KD/fab/carrier-v1-gerbers.zip" || exit 1
+cp "$W"/fab/*.pdf "$KD/fab/"
+
 step "renders and 1:1 fit-check PDF"
 for s in F B; do
   "$CLI" pcb export svg --mode-single --page-size-mode 2 --layers $s.Cu,$s.SilkS,Edge.Cuts,$s.Mask --exclude-drawing-sheet -o "$W/pcb/$s.svg" "$KD/carrier-v1.kicad_pcb" >/dev/null

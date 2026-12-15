@@ -22,4 +22,6 @@ The router tries several seeds and keeps the best result, so a full build takes 
 
 `carrier-v1.kicad_dru`, next to the project, is written by hand. It lets resistors sit under the socketed U1 and U2 without a courtyard error.
 
+Each build also writes the fabrication files to `kicad/fab/`: `carrier-v1-gerbers.zip` (copper, solder mask, silkscreen and outline Gerbers, plus separate plated and unplated Excellon drill files in mm) for the board house, and a PDF drill map for each drill file. There are no paste layers, because every part is through-hole.
+
 After a rebuild, run the carrier tests: `uv run pytest -q tests/test_carrier_schematic.py` in `host_tools`.
