@@ -164,7 +164,7 @@
 (property "Value" "Harness_p_n" (at -6.35 -5.08 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_p_n_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_p_n_1_1"
 (pin passive line (at 8.89 1.27 180) (length 2.54) (name "+" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -175,7 +175,7 @@
 (property "Value" "Harness_24V_GND" (at -6.35 -5.08 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_24V_GND_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_24V_GND_1_1"
 (pin passive line (at 8.89 1.27 180) (length 2.54) (name "24V" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -186,7 +186,7 @@
 (property "Value" "Harness_5V_GND" (at -6.35 -5.08 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_5V_GND_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_5V_GND_1_1"
 (pin passive line (at 8.89 1.27 180) (length 2.54) (name "5V" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -197,7 +197,7 @@
 (property "Value" "Harness_24V_GND_A_B_SHIELD" (at -6.35 -8.89 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_24V_GND_A_B_SHIELD_0_1" (rectangle (start -6.35 7.62) (end 6.35 -7.62) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_24V_GND_A_B_SHIELD_1_1"
 (pin passive line (at 8.89 5.08 180) (length 2.54) (name "24V" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -211,7 +211,7 @@
 (property "Value" "Harness_GND_5V_SDA_SCL" (at -6.35 -7.62 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_GND_5V_SDA_SCL_0_1" (rectangle (start -6.35 6.35) (end 6.35 -6.35) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_GND_5V_SDA_SCL_1_1"
 (pin passive line (at 8.89 3.81 180) (length 2.54) (name "GND" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -224,7 +224,7 @@
 (property "Value" "Harness_12V_SIG_GND" (at -6.35 -6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_12V_SIG_GND_0_1" (rectangle (start -6.35 5.08) (end 6.35 -5.08) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_12V_SIG_GND_1_1"
 (pin passive line (at 8.89 2.54 180) (length 2.54) (name "12V" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -236,7 +236,7 @@
 (property "Value" "Harness_5V_SIG_GND" (at -6.35 -6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_5V_SIG_GND_0_1" (rectangle (start -6.35 5.08) (end 6.35 -5.08) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_5V_SIG_GND_1_1"
 (pin passive line (at 8.89 2.54 180) (length 2.54) (name "5V" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -248,7 +248,7 @@
 (property "Value" "Harness_Tp_GND" (at -6.35 -5.08 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_Tp_GND_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_Tp_GND_1_1"
 (pin passive line (at 8.89 1.27 180) (length 2.54) (name "T+" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -259,7 +259,7 @@
 (property "Value" "Harness_Pp_Pn" (at -6.35 -5.08 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_Pp_Pn_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_Pp_Pn_1_1"
 (pin passive line (at 8.89 1.27 180) (length 2.54) (name "P+" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -270,7 +270,7 @@
 (property "Value" "Harness_3V3_DATA_GND" (at -6.35 -6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_3V3_DATA_GND_0_1" (rectangle (start -6.35 5.08) (end 6.35 -5.08) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_3V3_DATA_GND_1_1"
 (pin passive line (at 8.89 2.54 180) (length 2.54) (name "3V3" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -282,7 +282,7 @@
 (property "Value" "Harness_NEXT_HOLD_GND" (at -6.35 -6.35 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_NEXT_HOLD_GND_0_1" (rectangle (start -6.35 5.08) (end 6.35 -5.08) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_NEXT_HOLD_GND_1_1"
 (pin passive line (at 8.89 2.54 180) (length 2.54) (name "NEXT" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
@@ -294,7 +294,7 @@
 (property "Value" "Harness_Ep_En_An_Ap" (at -6.35 -7.62 0) (effects (font (size 1.27 1.27)) (justify left)))
 (property "Footprint" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
-(property "Description" "Wire holes for soldered harness, 5.08 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+(property "Description" "Pin header for the soldered harness, 2.54 mm pitch" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
 (symbol "Harness_Ep_En_An_Ap_0_1" (rectangle (start -6.35 6.35) (end 6.35 -6.35) (stroke (width 0.254) (type default)) (fill (type background))))
 (symbol "Harness_Ep_En_An_Ap_1_1"
 (pin passive line (at 8.89 3.81 180) (length 2.54) (name "E+" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))

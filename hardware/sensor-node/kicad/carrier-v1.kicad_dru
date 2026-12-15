@@ -1,0 +1,7 @@
+(version 1)
+# Low axial resistors may sit under the socketed ESP32 (U1) and RS485 (U2) modules,
+# which stand on 2.54 mm sockets. Every other part still gets the courtyard check.
+(rule "resistors under socketed modules"
+	(constraint courtyard_clearance)
+	(severity ignore)
+	(condition "(A.Reference == 'U1' || A.Reference == 'U2') && B.Reference == 'R*'"))
