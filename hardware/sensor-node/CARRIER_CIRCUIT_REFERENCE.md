@@ -418,7 +418,7 @@ Thresholds come from the SN74LVC2G17 datasheet (SCES381O, Electrical Characteris
 - **Enclosure class:** a DIN-rail electronics housing for a utility room, with cable glands and condensation mitigation. The board's two USB-C ports (COM and USB) must be reachable for service. **The enclosure model and all mechanical dimensions are TBD**; no dimension is cited here.
 - **Connectors:**
   - Two shielded red RJ45 jacks, IN and OUT, wired in parallel (ADR-0008).
-  - 24 V barrel jack J_DC, labelled "24 V ONLY" (ADR-0013); jack size TBD.
+  - 24 V barrel jack J_DC, labelled "24 V ONLY" (ADR-0013); 5.5 × 2.5 mm, to match the owner's supply plug (owner, 2026-12-14).
   - Pluggable terminal blocks:
     - pressure (P+, P−);
     - 2 × pulse (F+, SIG, GND);

@@ -88,7 +88,7 @@ Connect all four U1 GND pins to GND. Leave every other U1 GPIO, RST, TX and RX u
 ALRT is unconnected on both. Firmware must use this channel order. It follows ADR-0012, where the fourth 0x49 channel reads the 3.3 V rail. The version 2 reference design uses A2 for the rail instead.
 
 ## 5. Connectors
-The owner solders a custom harness (2026-12-14). Field wiring lands on **2.54 mm pin headers**, the pitch the modules use (owner, 2026-12-14), instead of the earlier 5.08 mm wire holes. 1.0 mm holes, so a wire up to 0.8 mm (20 AWG) can be soldered in place of a plug. Every signal name is printed beside its pin. Each group keeps a pair of 3 mm cable-tie holes for strain relief, 6 mm apart and 4.6 mm behind the pin row, toward the board edge. The barrel jack and RJ45 jacks are part of the harness.
+The owner solders a custom harness (2026-12-14). Field wiring lands on **2.54 mm pin headers**, the pitch the modules use (owner, 2026-12-14), instead of the earlier 5.08 mm wire holes. 1.0 mm holes, so a wire up to 0.8 mm (20 AWG) can be soldered in place of a plug. Every signal name is printed beside its pin. Each group keeps a pair of 3 mm cable-tie holes for strain relief, 6 mm apart and 4.6 mm behind the pin row, toward the board edge. The barrel jack (5.5 × 2.5 mm, to match the owner's supply plug; owner, 2026-12-14) and RJ45 jacks are part of the harness.
 
 | Ref | Purpose | Pins, in order |
 |---|---|---|
