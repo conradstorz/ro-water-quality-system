@@ -11,7 +11,7 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 | Assembly | Hand-soldered. Every carrier part is through-hole; modules plug into 2.54 mm sockets, except U6 |
 | Variants | One PCB. RO skid and tank nodes differ only in what is fitted |
 | Outline, mounting holes, cable edges | **100 × 100 mm**, the owner's limit (2026-12-14). Four M3 holes 4 mm in from the corners. Seen from the top with the antenna up: trunk, 24 V in and J4 on the left edge; J5 at the top right; flow, pressure and EC on the right; buttons, load cells, LCD, 1-Wire and thermistors on the bottom. U2, the power parts and U8 down the left side; U7 below the ESP32's USB end; U9, U5, U3, U4 and the field resistors on the right |
-| Parts under modules | 19 resistors lie flat under the socketed modules: 15 under U1, between its socket rows (GPIO pull-ups and series parts), and 4 under U2 (R3, R4, R5, R7). Solder them before fitting the modules. Nothing sits under U5, U7 or U8. `kicad/carrier-v1.kicad_dru` lets resistors overlap the U1 and U2 courtyards and nothing else. **TBD:** check that the underside of the owner's ESP32 and RS485 boards clears a 2.5 mm resistor body on the sockets used |
+| Parts under modules | 19 resistors lie flat under the socketed modules: 15 under U1, between its socket rows (GPIO pull-ups and series parts), and 4 under U2 (R3, R4, R5, R7). Solder them before fitting the modules. Nothing sits under U5, U7 or U8. `kicad/carrier-v1.kicad_dru` lets resistors overlap the U1 and U2 courtyards and nothing else. The undersides of the owner's ESP32 and RS485 boards clear a 2.5 mm resistor body on the sockets used (owner, 2026-12-14) |
 | Ground | GND pour on both layers, stitched |
 | Antenna | No copper on either layer, and no parts, under or beside the ESP32 antenna. It extends 7 mm past that board's PCB edge. Put it at a carrier edge |
 | USB | Both ESP32 USB ports must be reachable with the board in its sockets. They do not overhang the ESP32 board (owner, 2026-12-14). Keep socketed modules out of the area in front of them, so that a cable plug fits |
@@ -126,7 +126,7 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 | 0.33 µF, 50 V, X7R or film, radial | 1 | U9 input to GND |
 | 0.1 µF, 50 V, X7R or film, radial | 2 | U9 output to GND; GPIO1 to GND |
 | U9: L7812, TO-220 | 1 | Upright, with clearance for a clip-on heatsink. About 0.6-0.7 W at the 50 mA meter allowance |
-| F1: 1 A fast glass fuse, 3.6 × 10 mm, axial | 1 | The owner's part, soldered in. Pad spacing TBD from its leads |
+| F1: 1 A fast glass fuse, 3.6 × 10 mm, axial | 1 | The owner's part, soldered in. Pads 15.24 mm apart, which fit its leads (owner, 2026-12-14) |
 | JP1 and 2-pin jumper cap | 1 | USB jumper |
 | Node-ID wire links | 4 positions | |
 | Test points | 6 | 24V, 12V, 5V, 3V3, GND, GPIO2 (radar OUT) |
@@ -145,5 +145,5 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 - [ ] ESP32 header `walk`.
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
 - [x] KiCad DRC clean and the board matches the schematic, checked by the same test (2026-12-14). Repeat after any board change.
-- [ ] Owner review of the layout.
+- [x] Owner review of the layout: approved (owner, 2026-12-14).
 - [x] 1:1 paper print with every real module and connector placed on it: `kicad/carrier-v1-fit-check-letter-1to1.pdf`, printed at 100 %. Lay each module parts side up (U8 antenna side up): its own pin labels must match the printed ones, because a mirrored footprint would pass every software check. Make a new print after any board change. Passed for the 100 × 100 mm board (commit 5f55e84): the scale bar measured exactly 100 mm and every module fitted (owner, 2026-12-14).
