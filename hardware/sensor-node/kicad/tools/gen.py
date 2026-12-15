@@ -285,7 +285,7 @@ HD = (1.7, 1.0)
 b = []
 for i in range(22):
     y = -26.67+2.54*i
-    b += [pad(i+1, -12.7, y, *HD, i == 0), pad(i+23, 12.7, y, *HD), ftext(rowA[i], -9.8, y, .8), ftext(rowB[i], 9.8, y, .8)]
+    b += [pad(i+1, -12.7, y, *HD, i == 0), pad(i+23, 12.7, y, *HD), ftext(rowA[i], -9.8, y, .8, "F.Fab"), ftext(rowB[i], 9.8, y, .8, "F.Fab")]   # pin names on Fab: the fit-check print shows them, the silkscreen does not
 b += [rect(-14, -34.97, 14, -27.97, "F.SilkS", .12), ftext("ANTENNA - NO COPPER", 0, -31.5), ftext("USB END", 0, 27)]
 b.append(f'(zone (net 0) (net_name "") (layers "*.Cu") (uuid "{uid()}") (name "ANTENNA") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25) (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed) (copperpour not_allowed) (footprints allowed)) (fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts (xy -19 -38) (xy 19 -38) (xy 19 -28.2) (xy -19 -28.2))))')
 fp("ESP32-S3_V1.4_Socket", "Owner's ESP32-S3 2025-V1.4 board, 2x22 sockets, rows 25.4 mm apart, component side, antenna up. Board 28x57 mm plus 7 mm antenna", b, (-14, -27.97, 14, 29.03), (-14.5, -35.5, 14.5, 29.5), 31)
