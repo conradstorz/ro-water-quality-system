@@ -20,7 +20,7 @@ ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.ya
 ## 2. Module footprints
 | Ref | Module | Footprint | Still open |
 |---|---|---|---|
-| U1 | ESP32-S3 board | 2 × 22 pins, 2.54 mm pitch, rows **25.4 mm** apart; module 28 × 57 mm plus antenna. Do not use a stock DevKitC-1 footprint | `walk` test, 1:1 paper print. Height does not matter (owner, 2026-12-14) |
+| U1 | ESP32-S3 board | 2 × 22 pins, 2.54 mm pitch, rows **25.4 mm** apart; module 28 × 57 mm plus antenna. Do not use a stock DevKitC-1 footprint | None: the `walk` test and the 1:1 paper print passed (owner, 2026-12-14). Height does not matter (owner, 2026-12-14) |
 | U2 | RS485, MAX3485 | 2 × 4 pins, 2.54 mm pitch, rows **25.4 mm** apart (owner measured 25 mm); module 38 × 16 mm. The RO, RE, DE, DI row is flush with a board end; the VCC, B, A, GND row is 13 mm from the opposite end (owner, 2026-12-14). Keep 2 mm clear beyond the flush row and 14 mm beyond the other | 1:1 paper print |
 | U3, U4 | ADS1115 (0x48, 0x49) | 1 × 10 pins each, 2.54 mm pitch (measured 23 mm first to last pin; 22.86 mm expected); module 28 × 17 mm. The pins are the only support, so no mounting holes. Pin row about 1 mm from one long edge (owner, 2026-12-14). **Mounted upright** (owner, 2026-12-14): a right-angle header on the module plugs into a vertical 1 × 10 socket on the carrier (owner, 2026-12-14). Parts side toward the printed pin names; the board stands about 17 mm above the socket. Courtyard 29 × 8.7 mm | 1:1 paper print |
 | U5 | 4-channel level shifter, the small LV/HV board. **Not the TXB0108** | 2 × 6 pins, 2.54 mm pitch, rows **10.16 mm** apart (owner measured 10 mm, 2026-12-14); module 15 × 12 mm, pin rows along the 15 mm sides | 1:1 paper print |
@@ -142,7 +142,7 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 **Before ordering**
 - [ ] The complete ADR-0012 breadboard test. It also settles the pulse resistor values and whether 5.0 V is enough.
 - [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
-- [ ] ESP32 header `walk`.
+- [x] ESP32 header `walk`: passed, every header label matched its GPIO (owner, 2026-12-14).
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
 - [x] KiCad DRC clean and the board matches the schematic, checked by the same test (2026-12-14). Repeat after any board change.
 - [x] Owner review of the layout: approved (owner, 2026-12-14).

@@ -80,7 +80,7 @@ Photos in `hardware/sensor-node/reference/`: `esp32-s3-n16r8-board-v1.4-top.jpg`
 - **Pin scan:** every free GPIO (1, 2, 4-18, 21, 38-42, 47) followed both its internal pull-up and pull-down, so nothing on the board loads them. The floating ADC1 reading on GPIO1-10 averaged 370-515 mV. This suggests none of the three discrete LEDs sits on these GPIOs. The active `sweep` ran, but nobody watched the LEDs, so the LED item stays open.
 - **BOOT button:** three presses and releases registered on GPIO0. **BOOT is GPIO0.**
 - **Other:** die temperature 36.2 °C, brownout detector enabled at level 7. The native "USB" port enumerated as VID 303A, PID 4001 under the factory TinyUSB console (before erasing). It was not cabled during the probe run.
-- **Still open from the probe:** watching the discrete LEDs during `sweep`, the RST button, the header `walk` (silkscreen-to-GPIO mapping), the `bringup_wifi` antenna scan, and native USB under the probe.
+- **Still open from the probe:** watching the discrete LEDs during `sweep`, the RST button, the `bringup_wifi` antenna scan, and native USB under the probe. The header `walk` (silkscreen-to-GPIO mapping) passed (owner, 2026-12-14).
 
 **Module facts (WROOM-1 DS; chip-level facts unchanged).** The clone module is taken to have the same pin-out as an ESP32-S3-WROOM-1-N16R8; the esptool result above confirms the same memory (ESP32-S3R8-class chip, 8 MB 3.3 V octal PSRAM, 16 MB flash).
 - **Table 3, note b:** in variants that embed ESP32-S3R8, "pins IO35, IO36, and IO37 connect to the OSPI PSRAM and are not available for other uses".
