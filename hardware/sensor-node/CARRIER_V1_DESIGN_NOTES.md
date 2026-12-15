@@ -17,7 +17,7 @@ Unanswered. The recommendation is Claude's, not an owner decision.
 - One PCB design for both node types.
 - KiCad, with sources under `hardware/sensor-node/`. KiCad was not found in its usual install folders on the owner's PC.
 - JP_SUPPLY loses its 24 V position: the CF-B7 is rated 5-15 V, so a misplaced jumper would destroy it. The signal input still tolerates 24 V.
-- Barrel jack 5.5 × 2.5 mm, centre-positive, unless the owner's 24 V supply has a different plug (not yet checked). Keep the "24 V ONLY" label.
+- Barrel jack 5.5 × 2.5 mm, which matches the owner's 24 V supply plug (owner, 2026-12-14). Centre-positive is assumed until the polarity is measured. Keep the "24 V ONLY" label.
 - Sealed IP65 wall box, glands on the bottom edge, LCD and buttons in the lid. This replaces ADR-0012's DIN-rail housing.
 - Do not order until these pass: the 5Vin diode path and 1117 dropout, the header `walk`, the header row spacing, RS485 on the bench (issue #17), and the CF-B7 output type and wire colours.
 - **External 5 V buck**, not on the board (owner, 2026-12-14). This replaces U1 in ADR-0012.
