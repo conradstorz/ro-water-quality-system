@@ -68,4 +68,8 @@ TEXTS = [*[(f"ID{i}", 79.2, mid(f"LK{i}")[1], 0.7) for i in range(4)],
  ("RO BUS IS NOT ETHERNET", 40, 85.0, 0.8, BB), ("R3 R4: ONE BOARD ONLY, AT A TRUNK END", 40, 86.15, 0.8, BK),
  ("R1 R2: EMPTY ON RO SKID NODE", 40, 87.3, 0.8, BK), ("NODE ID LINKS: SKID ID0, TANK ID1", 40, 88.45, 0.8, BK),
  ("PARTS UNDER U1 AND U2: SOLDER FIRST, LAY FLAT", 40, 89.6, 0.8, BK), ("R23: RAISE OFF THE BOARD. U9: ROOM FOR A HEATSINK", 40, 90.75, 0.8, BK),
+ # values for parts whose references are hidden
+ ("C1 22u 10V", mid("C1")[0], boxes["C1"][1]-0.7, 0.7), ("JP1 USB", mid("JP1")[0], boxes["JP1"][3]+0.6, 0.7), ("F1 1A FAST", *mid("F1"), 0.7),
+ ("U9 L7812", mid("U9")[0], boxes["U9"][1]-0.7, 0.8), ("C2 .33u", mid("C2")[0], boxes["C2"][3]+0.4, 0.6), ("C3 .1u", mid("C3")[0], boxes["C3"][3]+0.4, 0.6),
+ ("C4 .1u", boxes["C4"][2]+2.5, mid("C4")[1], 0.7),
  ("TEST POINTS, RIGHT OF U1:", 47.5, 54.2, 0.7, BK), ("TP1 24V  TP2 12V", 47.5, 55.6, 0.7, BK), ("TP3 5V  TP4 3V3", 47.5, 57.0, 0.7, BK), ("TP5 GND  TP6 IO2", 47.5, 58.4, 0.7, BK)]
