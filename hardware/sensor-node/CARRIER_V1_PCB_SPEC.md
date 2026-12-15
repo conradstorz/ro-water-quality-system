@@ -126,7 +126,7 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 | 0.33 µF, 50 V, X7R or film, radial | 1 | U9 input to GND |
 | 0.1 µF, 50 V, X7R or film, radial | 2 | U9 output to GND; GPIO1 to GND |
 | U9: L7812, TO-220 | 1 | Upright, with clearance for a clip-on heatsink. About 0.6-0.7 W at the 50 mA meter allowance |
-| F1: 1 A fast glass fuse, 3.6 × 10 mm, axial | 1 | The owner's part, soldered in. Pad spacing TBD from its leads |
+| F1: 1 A fast glass fuse, 3.6 × 10 mm, axial | 1 | The owner's part, soldered in. Pads 15.24 mm apart, which fit its leads (owner, 2026-12-14) |
 | JP1 and 2-pin jumper cap | 1 | USB jumper |
 | Node-ID wire links | 4 positions | |
 | Test points | 6 | 24V, 12V, 5V, 3V3, GND, GPIO2 (radar OUT) |
@@ -145,5 +145,5 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 - [ ] ESP32 header `walk`.
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
 - [x] KiCad DRC clean and the board matches the schematic, checked by the same test (2026-12-14). Repeat after any board change.
-- [ ] Owner review of the layout.
+- [x] Owner review of the layout: approved (owner, 2026-12-14).
 - [x] 1:1 paper print with every real module and connector placed on it: `kicad/carrier-v1-fit-check-letter-1to1.pdf`, printed at 100 %. Lay each module parts side up (U8 antenna side up): its own pin labels must match the printed ones, because a mirrored footprint would pass every software check. Make a new print after any board change. Passed for the 100 × 100 mm board (commit 5f55e84): the scale bar measured exactly 100 mm and every module fitted (owner, 2026-12-14).
