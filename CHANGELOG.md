@@ -177,3 +177,6 @@
 
 ## Breadboard is the owner's choice — 2026-12-26
 - ADR-0012 (owner): breadboarding is no longer required before ordering carrier version 1; the first PCB may serve as the breadboard. The same checks are now the "bring-up test", run on whichever comes first. PCB spec, parts list and TODO updated to match. No circuit, pin or protocol change.
+
+## Carrier version 1 bring-up and order list — 2026-12-26
+- Added `CARRIER_V1_BRINGUP.md` (power-up steps, fuse check and log) and `CARRIER_V1_ORDER.md` (priced parts list). Corrected the PCB spec's status, and confirmed the radar's 5 V supply, 3.3 V logic and pin order from its manual (ADR-0014). No circuit, pin or protocol change.
