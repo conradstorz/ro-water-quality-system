@@ -1,6 +1,6 @@
 # Carrier version 1: through-hole PCB specification
 
-**Status:** Draft, 2026-12-14. This is the input to schematic capture and layout. The schematic and module footprints are drafted in `kicad/carrier-v1.kicad_pro` (KiCad 10). The scripts in `kicad/tools/` generate every KiCad file except `carrier-v1.kicad_dru`; change the scripts and run `kicad/tools/build.sh`, because a rebuild overwrites edits made in KiCad. A PCB layout is in `kicad/carrier-v1.kicad_pcb`. The owner reviewed the first draft and asked for the HX711 and the presence radar to be added; the owner has not reviewed this version. The owner then set a 100 × 100 mm limit, mounted the ADS1115 boards upright and moved field wiring to 2.54 mm headers (2026-12-14). The layout was redone to match; the owner has not reviewed it. **Not ready to order**, see "Gates".
+**Status:** layout approved by the owner (2026-12-14), and every ordering gate in section 7 is ticked (2026-12-26). The owner decides whether and when to order. The schematic, module footprints and layout are in `kicad/carrier-v1.kicad_pro` (KiCad 10). The scripts in `kicad/tools/` generate every KiCad file except `carrier-v1.kicad_dru`; change the scripts and run `kicad/tools/build.sh`, because a rebuild overwrites edits made in KiCad. The order list and cost are in `CARRIER_V1_ORDER.md`; first power-up and the test log are in `CARRIER_V1_BRINGUP.md`.
 
 ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo, except where a row says so.
 
@@ -140,8 +140,11 @@ The ADR-0012 bring-up test is not an ordering gate (owner, 2026-12-26). It runs 
 **Before applying power**
 - [ ] Power brick: check output voltage and polarity with a meter. Version 1 has no reverse-polarity protection.
 - [ ] U6, if fitted: check its corner labels against the carrier silkscreen.
+- [ ] F1 has no stated DC rating: blow a spare on the 24 V supply first (`CARRIER_V1_BRINGUP.md`, section 1). If it does not clear cleanly, use a fuse with a stated DC rating.
+- [ ] Follow the power-up steps in `CARRIER_V1_BRINGUP.md`, section 3, and fill in its log.
 
 **Before ordering**
+- [x] Radar U8 supply, logic level and pin order (ADR-0014), checked against the Hi-Link LD2410C manual V1.00 (2026-12-26): 5 V, 3.3 V logic, pins TX, RX, OUT, GND, VCC. All match the board.
 - [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
 - [x] ESP32 header `walk`: passed, every header label matched its GPIO (owner, 2026-12-14).
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.

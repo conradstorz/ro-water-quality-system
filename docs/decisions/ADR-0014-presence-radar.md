@@ -6,7 +6,7 @@
 
 ## Module
 - 5-pin header on the parts side, marked TX, RX, OUT, GND and VCC, with the patch antennas on the other side. Its own 3.3 V regulator is on board (owner's photos, 2026-12-14). Four extra pads on one edge, including VIN and GND, are not used.
-- Supply: 5 V, with 3.3 V logic on TX, RX and OUT. Taken from Hi-Link's documentation. Confirm both against the datasheet or the module before the board is ordered.
+- Supply: 5 V from a source able to deliver more than 200 mA (79 mA average), with 3.3 V logic. Default serial rate 256000 baud, 1 stop bit, no parity. Confirmed 2026-12-26 in Hi-Link's LD2410C manual V1.00 (2022-11-7, machine-translated copy: https://tehno32.ru/sites/default/files/download/hlk_ld2410/hlkld2410c.pdf), sections 4.2, 5.1 and 7.
 - Settings (range, sensitivity, hold time) can be changed over its serial link or with Hi-Link's phone app over Bluetooth.
 
 ## On the carrier (version 1, ADR-0012)
@@ -21,7 +21,7 @@
 - The radar draws current all the time from the 5 V supply. Add it to the 5 V budget.
 
 ## Open (do not guess; AGENTS.md rule 5)
-- Owner to confirm the purpose (LCD wake only), the supply and logic levels, and the flat antenna-up mounting.
+- Owner to confirm the purpose (LCD wake only), and the flat antenna-up mounting.
 - LCD behaviour: what "show itself" means (backlight on, or leave a blank screen), the timeout after the last presence, and whether critical faults light the display without presence. This goes in `docs/specs/EXCEPTION_DRIVEN_LCD_AND_FAULTS_SPEC.md`.
 - Whether presence is reported over Modbus. Doing that is a protocol change, and the value would be display-only like the 1-Wire names.
-- The radar's baud rate and the settings the firmware writes, if any.
+- The settings the firmware writes to the radar, if any.
