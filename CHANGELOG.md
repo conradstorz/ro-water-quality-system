@@ -174,3 +174,6 @@
 - Carrier version 1 (owner): board at most 100 × 100 mm; the ADS1115 boards mount upright; field wiring moves from 5.08 mm wire holes to 2.54 mm pin headers (ADR-0012). The KiCad layout must be redone to match.
 - Carrier version 1 KiCad layout redone at 100 × 100 mm: ADS1115 boards upright on a right-angle header and vertical socket (owner), field wiring on 2.54 mm headers with cable-tie holes, 19 resistors under the socketed ESP32 and RS485 modules (allowed by `carrier-v1.kicad_dru`), supply tracks 1.0 mm (24 V, 5 V) and 0.8 mm (12 V, 3.3 V). No circuit change.
 - Carrier version 1: the scripts that generate the KiCad design are now in `hardware/sensor-node/kicad/tools/`, with `build.sh` to rebuild it; routing is repeatable. The board was rebuilt with them (same placement, new routing, DRC clean) and the fit-check PDF no longer prints the copper pour.
+
+## Breadboard is the owner's choice — 2026-12-26
+- ADR-0012 (owner): breadboarding is no longer required before ordering carrier version 1; the first PCB may serve as the breadboard. The same checks are now the "bring-up test", run on whichever comes first. PCB spec, parts list and TODO updated to match. No circuit, pin or protocol change.

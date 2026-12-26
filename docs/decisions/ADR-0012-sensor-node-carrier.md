@@ -1,6 +1,6 @@
 # ADR-0012: Sensor-node carrier board, version 1 (proof of concept)
 
-**Status:** Proposed (2026-11-23; rewritten 2026-12-14 as the version 1 spec, with the choices below confirmed by the owner; pull-ups, series resistors and capacitor values added the same day). Pending the breadboard test.
+**Status:** Proposed (2026-11-23; rewritten 2026-12-14 as the version 1 spec, with the choices below confirmed by the owner; pull-ups, series resistors and capacitor values added the same day; amended 2026-12-26: a breadboard is no longer required before ordering). Pending the bring-up test.
 
 **Decision:** Every **sensor node** uses one **carrier board** design. Version 1 exists to prove that the design works. It assumes a benign environment: correct wiring, a clean 24 V supply and no surges. It therefore leaves out parts whose only job is to survive a fault. Version 2 adds them, after version 1 is proven.
 
@@ -47,20 +47,20 @@ A part stays if normal operation needs it. Dividers and level shifters stay, bec
 
 **I2C pull-ups:** plug-in modules usually carry their own pull-ups, in parallel with the carrier's. Each line must need at most 3 mA to pull low, the current at which the ADS1115 and PCF8574 low levels are specified. The carrier's 4.7 kΩ uses 0.70 mA. With the power off, measure SDA and SCL to 3.3 V, and the LCD side to 5 V, then check 3.3 V / R + 5.4 V / R(LCD side) ≤ 3 mA per line. If it is higher, remove module pull-ups.
 
-**L7812:** the capacitor values are the ones the part is specified with (ST DS0422 Rev 38, Table 15; https://www.st.com/resource/en/datasheet/l78.pdf). The same table needs a 5 mA minimum load for regulation. The pulse resistors draw only about 1.5 mA, so the meters must draw the rest; check the 12 V rail with the real meters on the breadboard.
+**L7812:** the capacitor values are the ones the part is specified with (ST DS0422 Rev 38, Table 15; https://www.st.com/resource/en/datasheet/l78.pdf). The same table needs a 5 mA minimum load for regulation. The pulse resistors draw only about 1.5 mA, so the meters must draw the rest; check the 12 V rail with the real meters in the bring-up test.
 
 **Series resistors:** the 1 kΩ parts limit current if a GPIO glitches as an output at power-up while a module drives it (`pinout.yaml`, `series_ohm`).
 
 ## Limits that stay
 - No 5 V, 12 V or 24 V signal connects directly to an ESP32 pin. An ADS1115 or RS485 module powered from 5 V would break this rule through its own pull-ups or output.
 - GPIO0, 3, 45, 46 (strapping), 19, 20 (USB), 35-37 (PSRAM), 43, 44 (console) and 48 (board LED) are not used. GPIO39-42 stay free for JTAG.
-- **Set the buck's output before connecting it, and keep it below 5.5 V**, the limit of several parts on that rail. The calculated target is 5.22-5.40 V, which allows for a possible diode in the ESP32 board's 5Vin path. The breadboard test may allow 5.0 V.
+- **Set the buck's output before connecting it, and keep it below 5.5 V**, the limit of several parts on that rail. The calculated target is 5.22-5.40 V, which allows for a possible diode in the ESP32 board's 5Vin path. The bring-up test may allow 5.0 V.
 - Do not use a 5 V RS485 module (MAX485 type): it would send 5 V into the ESP32.
 - Many RS485 modules have a 120 Ω terminator fitted. Remove it on every node that is not at an end of the trunk.
 - Connect USB only while the 24 V trunk is powered, or with the USB jumper pulled.
 
-## Before ordering boards
-Breadboard one complete RO skid node. It must show:
+## Bring-up test
+The owner decides whether to breadboard first; the first PCB may serve as the breadboard (owner, 2026-12-26). The test is therefore not a condition of ordering. It runs on the first complete RO skid node, breadboard or PCB, and other documents that say "ADR-0012 breadboard test" mean this test. It must show:
 - RS485 talking to the main controller (issue #17), with both terminators and the bias fitted and no stray bytes while the bus is idle;
 - pulses from a real flow meter, with its output type, wire colours and supply current recorded;
 - a stable 3.3 V rail when fed from the owner's buck, including during Wi-Fi transmission, with the 22 µF capacitor fitted;
@@ -68,7 +68,10 @@ Breadboard one complete RO skid node. It must show:
 - I2C pull-up current within 3 mA per line, with every module plugged in;
 - a correct reading on every input, including 1-Wire on GPIO38.
 
-Also check the header map with the bring-up probe's `walk`, and check every footprint, especially the ESP32 header spacing, against a 1:1 paper print.
+Without a breadboard, the first PCB also tests the unknowns listed under "Open" below. A wrong guess may mean changing resistors or reworking the board. On that PCB, use the external LM2596 rather than the small 5 V module, which needs this test to pass first.
+
+## Before ordering boards
+Check the header map with the bring-up probe's `walk`, and check every footprint, especially the ESP32 header spacing, against a 1:1 paper print. The full checklist is in `hardware/sensor-node/CARRIER_V1_PCB_SPEC.md`, section 7.
 
 Then order five bare boards and build one as the RO skid node. Build the tank node after the first one works.
 
@@ -89,5 +92,5 @@ Worked circuits for most of these are in `hardware/sensor-node/CARRIER_CIRCUIT_R
 - EC module output range. The 10 kΩ / 10 kΩ divider is safe up to 5.5 V.
 - Thermistor nominal resistance, which sets the reference resistors.
 - Load-cell bridge resistance.
-- The buck module's continuous current rating (at least 1.5 A). Neither of the owner's modules (LM2596S-ADJ, small fixed 5 V) has a verified rating, and the small one's 5.0 V output must first pass the breadboard test.
+- The buck module's continuous current rating (at least 1.5 A). Neither of the owner's modules (LM2596S-ADJ, small fixed 5 V) has a verified rating, and the small one's 5.0 V output must first pass the bring-up test.
 - Module details and measurements: `hardware/sensor-node/CARRIER_V1_PARTS.md`. PCB footprints, nets and connectors: `hardware/sensor-node/CARRIER_V1_PCB_SPEC.md`.

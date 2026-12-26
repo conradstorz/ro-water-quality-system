@@ -53,7 +53,7 @@ Seen from the component side, with the first row listed on the left and each row
 **5 V source: fit one, never both.** Either solder U6, or wire the external LM2596 module to J4 (24 V out) and J5 (5 V in). Their outputs share a net, so two bucks would fight each other. Print "FIT U6 OR J4/J5 - NOT BOTH" beside them.
 
 - **External LM2596 (first choice):** set it to 5.22-5.40 V before connecting it.
-- **U6:** fixed at 5.0 V, below that target. Fit it only after the ADR-0012 breadboard test passes at 5.0 V and its continuous rating is shown to be at least 1.5 A.
+- **U6:** fixed at 5.0 V, below that target. Fit it only after the ADR-0012 bring-up test passes at 5.0 V and its continuous rating is shown to be at least 1.5 A.
 
 ## 4. Signal nets
 | GPIO | Signal | Connection |
@@ -74,7 +74,7 @@ Seen from the component side, with the first row listed on the left and each row
 
 Connect all four U1 GND pins to GND. Leave every other U1 GPIO, RST, TX and RX unconnected.
 
-- **I2C pull-ups R1, R2:** footprints on every board. **Leave them empty on the RO skid node** (owner, 2026-12-14). Fit them on the tank node, which has no ADS1115 boards (about 2.7 mA per line with the LCD; proposed, not an owner decision). This rests on resistor markings; the owner will change resistors later if the breadboard needs it (2026-12-14).
+- **I2C pull-ups R1, R2:** footprints on every board. **Leave them empty on the RO skid node** (owner, 2026-12-14). Fit them on the tank node, which has no ADS1115 boards (about 2.7 mA per line with the LCD; proposed, not an owner decision). This rests on resistor markings; the owner will change resistors later if the bring-up test needs it (2026-12-14).
 - **RS485 pair:** U2 A to trunk pin 4, U2 B to trunk pin 5, short and side by side. RJ45 pins 3 and 6 stay unconnected in the harness. The shield runs from J2 to J3 and does not touch GND.
 - **RS485 bias R3, R4:** 390 Ω from A to 3V3 and from B to GND. Fit on **one board only**, at an end of the trunk.
 - **RS485 termination:** none on the carrier. Use the module's `120_S` solder jumper, only at an end of the trunk.
@@ -132,6 +132,8 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 | Test points | 6 | 24V, 12V, 5V, 3V3, GND, GPIO2 (radar OUT) |
 
 ## 7. Gates
+The ADR-0012 bring-up test is not an ordering gate (owner, 2026-12-26). It runs on a breadboard or the first PCB, and also settles the pulse resistor values and whether 5.0 V is enough.
+
 **Before layout**
 - [x] All module dimensions are in section 2. The U2 and U5 row spacings are the nearest 2.54 mm multiples to the measurements, and the owner confirmed both on a hole grid.
 
@@ -140,7 +142,6 @@ Resistors are axial metal film, 1 %, 0.25 W unless stated. Quantities are footpr
 - [ ] U6, if fitted: check its corner labels against the carrier silkscreen.
 
 **Before ordering**
-- [ ] The complete ADR-0012 breadboard test. It also settles the pulse resistor values and whether 5.0 V is enough.
 - [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
 - [x] ESP32 header `walk`: passed, every header label matched its GPIO (owner, 2026-12-14).
 - [x] KiCad ERC clean (with KiCad's default global library tables installed; without them it reports only library-link warnings), and the netlist checked by `host_tools/tests/test_carrier_schematic.py` (2026-12-14). Repeat after any schematic change.
