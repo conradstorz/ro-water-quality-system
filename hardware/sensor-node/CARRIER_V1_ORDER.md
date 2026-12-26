@@ -5,7 +5,7 @@ Prices were found by web search on 2026-12-26, in US dollars, and not checked at
 ## Boards
 | Setting | Value |
 |---|---|
-| File | `kicad/fab/carrier-v1-gerbers.zip` (SHA-256 starts `7974c09b64019870`). Copper, mask, outline and drill files matched a fresh export of the board on 2026-12-26 |
+| File | `kicad/fab/carrier-v1-gerbers.zip` (SHA-256 starts `7974c09b64019870`). All files, silkscreen included, matched a fresh export of the board on 2026-12-26, apart from timestamps |
 | Size, layers, quantity | 100 × 100 mm, 2 layers, 5 boards |
 | Thickness, copper, finish | 1.6 mm, 1 oz, HASL |
 | Everything else | The fab's cheapest standard option. No assembly, no stencil |
