@@ -78,8 +78,8 @@ private:
     void end_search_pass();
     // Keep the lowest ROM IDs, in ascending order.
     void add_device(std::uint64_t rom);
-    // Go to the next device to read, from index_ on; true if there is none left.
-    bool read_next();
+    // Start reading the next DS18B20, from index_ on; false if none is left.
+    bool select_probe();
     void take_scratchpad();
 
     OneWireBus& bus_;

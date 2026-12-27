@@ -33,13 +33,20 @@ public:
         return true;
     }
 
+    // Break the bus: a presence pulse still comes, but afterwards the line reads
+    // all ones ("mute") or all zeros ("stuck-low").
+    bool set_fault(const std::string& name) {
+        fault_ = name == "mute" ? Fault::MUTE : Fault::STUCK_LOW;
+        return name == "mute" || name == "stuck-low";
+    }
+
     bool reset() override {
         for (Probe& probe : probes_) {
             probe.selected = true;
         }
         mode_ = Mode::ROM_COMMAND;
         position_ = 0;
-        return !probes_.empty();
+        return !probes_.empty() || fault_ != Fault::NONE;
     }
 
     void write_byte(std::uint8_t value) override {
@@ -75,6 +82,9 @@ public:
     }
 
     std::uint8_t read_byte() override {
+        if (fault_ != Fault::NONE) {
+            return fault_ == Fault::MUTE ? 0xFF : 0x00;
+        }
         std::uint8_t line = 0xFF;  // pulled up when nobody answers
         if (mode_ == Mode::READ && position_ < 9) {
             for (Probe& probe : probes_) {
@@ -88,6 +98,10 @@ public:
     }
 
     Triplet triplet(bool direction) override {
+        if (fault_ != Fault::NONE) {
+            const bool line = fault_ == Fault::MUTE;
+            return {line, line, line || direction};
+        }
         bool id_bit = true;
         bool complement = true;
         const auto bit_of = [this](const Probe& probe) {
@@ -113,6 +127,8 @@ public:
 private:
     using Scratchpad = std::array<std::uint8_t, 9>;
     enum class Mode { IDLE, ROM_COMMAND, SEARCH, MATCH, FUNCTION, READ };
+
+    enum class Fault { NONE, MUTE, STUCK_LOW };
 
     // The longest conversion the datasheet allows, at 12 bits.
     static constexpr std::uint32_t CONVERSION_US = 750000;
@@ -152,4 +168,5 @@ private:
     std::vector<Probe> probes_;
     Mode mode_ = Mode::IDLE;
     std::size_t position_ = 0;
+    Fault fault_ = Fault::NONE;
 };

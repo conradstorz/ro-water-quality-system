@@ -125,12 +125,15 @@ def run_onewire_node(node_program: Path) -> OneWireNodeRunner:
 
     Positional arguments are ``(rom, scratchpad)`` pairs, one per probe.
     ``time_scale`` speeds up 1-Wire time only; Modbus timing stays real.
+    ``bus_fault`` is ``mute`` or ``stuck-low``.
     """
 
     def run(
-        *probes: tuple[int, bytes], time_scale: int = 50
+        *probes: tuple[int, bytes], time_scale: int = 50, bus_fault: str | None = None
     ) -> AbstractContextManager[NodeProcess]:
         args = [arg for probe in probes for arg in ("--probe", probe_text(*probe))]
+        if bus_fault is not None:
+            args += ["--bus-fault", bus_fault]
         return _running(
             node_program, "--id-jumpers", "1", "--onewire",
             "--time-scale", str(time_scale), *args,

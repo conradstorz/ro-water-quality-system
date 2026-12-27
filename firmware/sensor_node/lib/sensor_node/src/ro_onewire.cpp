@@ -130,7 +130,7 @@ bool OneWireService::step() {
         case State::CONVERTING:
             if (clock_.now_us() - converting_us_ >= DS18B20_CONVERSION_US) {
                 index_ = 0;
-                return read_next() && finish();
+                return !select_probe() && finish();
             }
             return false;
         case State::READ_RESET:
@@ -162,7 +162,7 @@ bool OneWireService::step() {
             }
             take_scratchpad();
             ++index_;
-            return read_next() && finish();
+            return !select_probe() && finish();
     }
     return false;
 }
@@ -202,7 +202,9 @@ void OneWireService::search_bit() {
     const bool direction =
         search_bit_ == branch_ || (search_bit_ < branch_ && (search_rom_ & mask) != 0);
     const OneWireBus::Triplet read = bus_.triplet(direction);
-    if (read.id_bit && read.complement) {  // nobody answered
+    if (read.id_bit && read.complement) {
+        // A device answered the reset or an earlier bit, but none answers now.
+        scan_.bus_status |= BUS_CRC_ERRORS;
         state_ = State::CONVERT_RESET;
         return;
     }
@@ -222,8 +224,7 @@ void OneWireService::end_search_pass() {
         add_device(search_rom_);
     }
     branch_ = next_branch_;
-    if (++search_passes_ == MAX_SEARCH_PASSES && branch_ >= 0) {
-        scan_.bus_status |= BUS_OVERFLOW;  // there may be more devices
+    if (++search_passes_ == MAX_SEARCH_PASSES) {
         branch_ = -1;
     }
     state_ = branch_ >= 0 ? State::SEARCH_RESET : State::CONVERT_RESET;
@@ -253,15 +254,15 @@ void OneWireService::add_device(std::uint64_t rom) {
     scan_.devices[at] = Device{rom, 0, static_cast<std::uint16_t>(SLOT_PRESENT | family)};
 }
 
-bool OneWireService::read_next() {
+bool OneWireService::select_probe() {
     while (index_ < scan_.count && !is_ds18b20(scan_.devices[index_].rom)) {
         ++index_;
     }
     if (index_ == scan_.count) {
-        return true;
+        return false;
     }
     state_ = State::READ_RESET;
-    return false;
+    return true;
 }
 
 void OneWireService::take_scratchpad() {

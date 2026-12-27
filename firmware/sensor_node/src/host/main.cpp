@@ -2,7 +2,8 @@
 // "UART" being a TCP socket carrying Modbus RTU frames. Test tool only.
 //
 // Usage: program [--id-jumpers MASK] [--no-commit] [--set FIELD=VALUE]... [--stall-ms N]
-//                [--onewire] [--probe ROM:SCRATCHPAD]... [--time-scale N]
+//                [--onewire] [--probe ROM:SCRATCHPAD]... [--bus-fault mute|stuck-low]
+//                [--time-scale N]
 //   --id-jumpers  fake jumper links, bit n = NODE_ID_n (default 0: none)
 //   --no-commit   test only: serve without the boot-time snapshot commit
 //   --set         test only: value of a field in the snapshot handed to commit()
@@ -10,6 +11,7 @@
 //   --onewire     acquire from a fake 1-Wire bus instead of the boot-time commit
 //   --probe       attach a fake probe; ROM (8 bytes) and the scratchpad it holds
 //                 after a conversion (9 bytes) are hex in wire order
+//   --bus-fault   answer resets, then read as all ones or all zeros
 //   --time-scale  run 1-Wire time N times faster; Modbus timing stays real
 // Prints "PORT n" once it is listening on 127.0.0.1. Then takes commands on
 // stdin and answers "OK" or "ERROR" to each:
@@ -204,6 +206,7 @@ int main(int argc, char** argv) {
     bool onewire = false;
     unsigned long time_scale = 1;
     std::vector<std::string> probes;
+    std::string bus_fault;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--no-commit") == 0) {
             commit = false;
@@ -215,6 +218,8 @@ int main(int argc, char** argv) {
             onewire = true;
         } else if (std::strcmp(argv[i], "--probe") == 0 && i + 1 < argc) {
             probes.push_back(argv[++i]);
+        } else if (std::strcmp(argv[i], "--bus-fault") == 0 && i + 1 < argc) {
+            bus_fault = argv[++i];
         } else if (std::strcmp(argv[i], "--time-scale") == 0 && i + 1 < argc) {
             time_scale = std::strtoul(argv[++i], nullptr, 0);
         } else if (std::strcmp(argv[i], "--set") == 0 && i + 1 < argc &&
@@ -250,6 +255,10 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
+    if (!bus_fault.empty() && !bus.set_fault(bus_fault)) {
+        std::fprintf(stderr, "bad bus fault: %s\n", bus_fault.c_str());
+        return 2;
+    }
     CommandReader commands;
     // Everything the node does besides Modbus. The fake bus takes no time, so
     // many steps fit between two polls.
@@ -259,13 +268,13 @@ int main(int argc, char** argv) {
             std::printf(ok ? "OK\n" : "ERROR\n");
             std::fflush(stdout);
         }
-        for (int i = 0; onewire && i < 100; ++i) {
-            if (service.step()) {
-                service.fill(acquired);
-                node.commit(acquired);
-            }
-        }
         if (onewire) {
+            for (int i = 0; i < 100; ++i) {
+                if (service.step()) {
+                    service.fill(acquired);
+                    node.commit(acquired);
+                }
+            }
             node.set_onewire_age(service.age_ms());
         }
     };

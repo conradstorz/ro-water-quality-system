@@ -36,11 +36,12 @@ Before erasing or flashing. These replace the bring-up probe's list for this fir
 
 - **Rescan interval: 2 s, a bench value.** `ONEWIRE_INTERVAL_US`; every acquisition rescans. The production value is TBD (ADR-0009).
 - A value is valid only if the ROM and scratchpad CRCs are good, the configuration byte has its fixed bits, and the temperature is within -55 to +125 degC. The last two catch a line stuck low, whose all-zero data passes the CRC as 0.00 degC.
-- A device with a bad ROM CRC gets no slot; `onewire_bus_status` shows crc_errors.
+- A device with a bad ROM CRC gets no slot; `onewire_bus_status` shows crc_errors. It also does when a device answers the reset but the search then fails.
+- With more than 8 devices, `onewire_scan_generation` follows only the 8 listed. With more than 32, the 8 listed may not be the lowest.
 - An empty bus is a completed acquisition: it commits no devices and sets no_presence. The node is then operational.
 - Only family 0x28 is read. Every other family, DS2438 included, shows its ROM ID and unsupported_family.
 - Not yet reported (issue #15): missing and stale slots, a shorted bus, and fault bit 10. Until then an unplugged probe's slot disappears at the next acquisition.
-- A DS18B20 that resets between conversion and read returns 85.00 degC with a good CRC. This is not detected (issue #15 or the bench run).
+- Two old or wrong values are not detected and show as valid (for issue #15): a probe that misses the convert command returns its previous temperature, and one that resets between conversion and read returns 85.00 degC. Both have a good CRC.
 
 ## Known limitations
 - If the UART does not open, the server is not started: the node is silent and reports nothing.

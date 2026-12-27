@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 
 import pytest
+from conftest import NodeProcess, OneWireNodeRunner
 
 from ro_tools.client import SensorNodeClient
 from ro_tools.generated.registers import Snapshot
@@ -30,12 +31,12 @@ def scratchpad(raw: int) -> bytes:
     return data + bytes([dallas_crc8(data)])
 
 
-def _read(node) -> Snapshot:
+def _read(node: NodeProcess) -> Snapshot:
     with SensorNodeClient.rtu_over_tcp("127.0.0.1", node.port, unit_id=1) as client:
         return client.read_snapshot()
 
 
-def _read_until(node, condition: Callable[[Snapshot], bool]) -> Snapshot:
+def _read_until(node: NodeProcess, condition: Callable[[Snapshot], bool]) -> Snapshot:
     deadline = time.monotonic() + _DEADLINE_S
     while True:
         snapshot = _read(node)
@@ -44,7 +45,7 @@ def _read_until(node, condition: Callable[[Snapshot], bool]) -> Snapshot:
         assert time.monotonic() < deadline, f"never happened; last {snapshot}"
 
 
-def _first_acquisition(node) -> Snapshot:
+def _first_acquisition(node: NodeProcess) -> Snapshot:
     return _read_until(node, lambda s: s.snapshot_sequence >= 1)
 
 
@@ -63,7 +64,9 @@ def _first_acquisition(node) -> Snapshot:
         (0xFC90, -5500),
     ],
 )
-def test_slot_shows_the_probe(run_onewire_node, raw, centi_degc):
+def test_slot_shows_the_probe(
+    run_onewire_node: OneWireNodeRunner, raw: int, centi_degc: int
+) -> None:
     with run_onewire_node((PROBE, scratchpad(raw))) as node:
         snapshot = _first_acquisition(node)
     (slot,) = decode_slots(snapshot)
@@ -74,7 +77,7 @@ def test_slot_shows_the_probe(run_onewire_node, raw, centi_degc):
     assert snapshot.onewire_bus_status == 0
 
 
-def test_temperature_follows_the_probe(run_onewire_node):
+def test_temperature_follows_the_probe(run_onewire_node: OneWireNodeRunner) -> None:
     with run_onewire_node((PROBE, scratchpad(0x0191))) as node:
         before = _first_acquisition(node)
         node.set_probe(PROBE, scratchpad(0xFE6F))
@@ -85,7 +88,7 @@ def test_temperature_follows_the_probe(run_onewire_node):
     assert after.snapshot_sequence > before.snapshot_sequence
 
 
-def test_node_answers_during_a_conversion(run_onewire_node):
+def test_node_answers_during_a_conversion(run_onewire_node: OneWireNodeRunner) -> None:
     """At real speed the first conversion takes 750 ms."""
     with run_onewire_node((PROBE, scratchpad(0x0191)), time_scale=1) as node:
         started = time.monotonic()
@@ -108,7 +111,9 @@ def _flipped(data: bytes, index: int) -> bytes:
 
 
 @pytest.mark.parametrize("index", range(9))
-def test_scratchpad_with_a_bad_crc_is_not_valid(run_onewire_node, index):
+def test_scratchpad_with_a_bad_crc_is_not_valid(
+    run_onewire_node: OneWireNodeRunner, index: int
+) -> None:
     corrupt = _flipped(scratchpad(0x0191), index)
     with run_onewire_node((PROBE, corrupt)) as node:
         snapshot = _first_acquisition(node)
@@ -135,14 +140,16 @@ def _with_crc(data: str) -> bytes:
     ],
     ids=["all_zero", "config_bit_7", "config_low_bits", "too_hot", "too_cold"],
 )
-def test_implausible_scratchpad_is_not_valid(run_onewire_node, implausible):
+def test_implausible_scratchpad_is_not_valid(
+    run_onewire_node: OneWireNodeRunner, implausible: bytes
+) -> None:
     with run_onewire_node((PROBE, implausible)) as node:
         (slot,) = decode_slots(_first_acquisition(node))
     assert (slot.rom, slot.status, slot.primary) == (PROBE, PRESENT, 0)
 
 
 @pytest.mark.parametrize("rom", [PROBE ^ (1 << 20), PROBE ^ (1 << 60), 0])
-def test_device_with_a_bad_rom_is_not_listed(run_onewire_node, rom):
+def test_device_with_a_bad_rom_is_not_listed(run_onewire_node: OneWireNodeRunner, rom: int) -> None:
     with run_onewire_node((rom, scratchpad(0x0191))) as node:
         snapshot = _first_acquisition(node)
     assert decode_slots(snapshot) == ()
@@ -150,7 +157,7 @@ def test_device_with_a_bad_rom_is_not_listed(run_onewire_node, rom):
     assert snapshot.onewire_bus_status == BUS_CRC_ERRORS
 
 
-def test_probe_sets_no_process_channel(run_onewire_node):
+def test_probe_sets_no_process_channel(run_onewire_node: OneWireNodeRunner) -> None:
     with run_onewire_node((PROBE, scratchpad(0x0191))) as node:
         snapshot = _first_acquisition(node)
     assert snapshot.onewire_s0_status == PRESENT | VALID
@@ -162,7 +169,7 @@ def test_probe_sets_no_process_channel(run_onewire_node):
     assert snapshot.critical_age_ms == 65535
 
 
-def test_sequence_advances_once_per_acquisition(run_onewire_node):
+def test_sequence_advances_once_per_acquisition(run_onewire_node: OneWireNodeRunner) -> None:
     """At 4x speed an acquisition completes every 0.5 s."""
     with run_onewire_node((PROBE, scratchpad(0x0191)), time_scale=4) as node:
         first = _first_acquisition(node)
@@ -176,7 +183,7 @@ def test_sequence_advances_once_per_acquisition(run_onewire_node):
     assert 2 <= advanced <= elapsed / 0.5 + 1
 
 
-def test_empty_bus_is_a_completed_acquisition(run_onewire_node):
+def test_empty_bus_is_a_completed_acquisition(run_onewire_node: OneWireNodeRunner) -> None:
     with run_onewire_node() as node:
         snapshot = _first_acquisition(node)
     assert snapshot.module_status == 1
@@ -193,7 +200,7 @@ def _probes(count: int) -> list[tuple[int, bytes]]:
     ]
 
 
-def test_several_probes_are_sorted_by_rom(run_onewire_node):
+def test_several_probes_are_sorted_by_rom(run_onewire_node: OneWireNodeRunner) -> None:
     probes = _probes(8)
     with run_onewire_node(*probes) as node:
         snapshot = _first_acquisition(node)
@@ -206,7 +213,7 @@ def test_several_probes_are_sorted_by_rom(run_onewire_node):
     assert snapshot.onewire_bus_status == 0
 
 
-def test_more_than_eight_probes_overflow(run_onewire_node):
+def test_more_than_eight_probes_overflow(run_onewire_node: OneWireNodeRunner) -> None:
     probes = _probes(11)
     with run_onewire_node(*probes) as node:
         snapshot = _first_acquisition(node)
@@ -217,7 +224,9 @@ def test_more_than_eight_probes_overflow(run_onewire_node):
 
 
 @pytest.mark.parametrize("family", [0x26, 0x10])
-def test_other_families_show_their_rom_only(run_onewire_node, family):
+def test_other_families_show_their_rom_only(
+    run_onewire_node: OneWireNodeRunner, family: int
+) -> None:
     other = make_rom(family, 0x42)
     with run_onewire_node((other, scratchpad(0x0191)), (PROBE, scratchpad(0x0191))) as node:
         slots = {slot.rom: slot for slot in decode_slots(_first_acquisition(node))}
@@ -226,7 +235,9 @@ def test_other_families_show_their_rom_only(run_onewire_node, family):
     assert slots[PROBE].status == PRESENT | VALID
 
 
-def test_scan_generation_changes_with_the_set_of_devices(run_onewire_node):
+def test_scan_generation_changes_with_the_set_of_devices(
+    run_onewire_node: OneWireNodeRunner,
+) -> None:
     second = make_rom(0x28, 0x42)
     with run_onewire_node((PROBE, scratchpad(0x0191))) as node:
         first = _first_acquisition(node)
@@ -237,7 +248,7 @@ def test_scan_generation_changes_with_the_set_of_devices(run_onewire_node):
     assert added.onewire_scan_generation == first.onewire_scan_generation + 1
 
 
-def test_age_grows_until_the_next_acquisition(run_onewire_node):
+def test_age_grows_until_the_next_acquisition(run_onewire_node: OneWireNodeRunner) -> None:
     """At real speed acquisitions complete 2 s apart; the age is taken at the read."""
     with run_onewire_node((PROBE, scratchpad(0x0191)), time_scale=1) as node:
         assert _read(node).onewire_age_ms == 65535  # nothing acquired yet
@@ -247,3 +258,14 @@ def test_age_grows_until_the_next_acquisition(run_onewire_node):
     assert first.onewire_age_ms < 400
     assert later.snapshot_sequence == first.snapshot_sequence
     assert 550 <= later.onewire_age_ms - first.onewire_age_ms <= 1100
+
+
+@pytest.mark.parametrize("bus_fault", ["mute", "stuck-low"])
+def test_unreadable_bus_is_not_reported_as_empty(
+    run_onewire_node: OneWireNodeRunner, bus_fault: str
+) -> None:
+    """Something answered the reset, but no ROM ID could be read."""
+    with run_onewire_node(bus_fault=bus_fault) as node:
+        snapshot = _first_acquisition(node)
+    assert decode_slots(snapshot) == ()
+    assert snapshot.onewire_bus_status == BUS_CRC_ERRORS
