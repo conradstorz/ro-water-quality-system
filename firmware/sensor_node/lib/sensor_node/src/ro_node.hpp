@@ -42,6 +42,10 @@ public:
     // node's own; whatever `acquired` holds for them is replaced.
     void commit(const reg::Snapshot& acquired);
 
+    // Bring onewire_age_ms in the published snapshot up to date. An age is not
+    // an acquisition, so snapshot_sequence does not advance.
+    void set_onewire_age(std::uint16_t age_ms);
+
     // Copy the whole published snapshot, so one reply holds one commit.
     void copy_input_registers(std::uint16_t (&words)[reg::INPUT_COUNT]) const;
     void copy_metadata(std::uint16_t (&words)[reg::METADATA_COUNT]) const;

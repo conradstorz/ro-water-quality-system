@@ -183,3 +183,6 @@
 
 ## Carrier version 1 fuse gate and rules check — 2026-12-26
 - The F1 fuse check now comes before ordering, because a failure may change the footprint. Checked the board against the owner's general design rules 19-25 (`CARRIER_V1_PCB_SPEC.md`, section 8): one accepted exception, the L7812 input at 69 % of its maximum. No circuit, pin or protocol change.
+
+## Sensor node: 1-Wire probe service — 2026-12-26
+- Sensor-node firmware, PC build (issue #14): DS18B20 probes on a fake 1-Wire bus appear in registers 140-199 with ROM ID, temperature, present and valid; each completed acquisition commits one snapshot. ROM and scratchpad CRCs are checked, and implausible data is not valid. The rescan interval is 2 s, a bench value. The ESP32-S3 build has no bus driver yet (issue #19). No protocol change.

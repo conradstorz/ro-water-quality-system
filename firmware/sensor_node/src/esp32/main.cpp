@@ -22,9 +22,10 @@ void setup() {
     id_inputs.begin();
     static ro::node::Node node(id_inputs);  // reads the jumpers once
 
-    // The boot-time commit of an empty snapshot: there are no sensors yet.
-    // Issue #14 must replace this with commits of real acquisitions. Do not
-    // repeat it on a timer: sequence advances only on new acquisitions.
+    // The boot-time commit of an empty snapshot: this build has no 1-Wire bus
+    // driver yet. Issue #19 adds one and replaces this with the commits of
+    // node::OneWireService. Do not repeat it on a timer: sequence advances only
+    // on new acquisitions.
     node.commit(ro::reg::Snapshot{});
 
     if (link_ready) {
@@ -35,9 +36,9 @@ void setup() {
 
 // Must not block or delay: RtuServer times the frame gap from when it reads the
 // bytes, so a stall mid-frame longer than FRAME_GAP_US splits the frame and the
-// master gets no reply. Anything slow added later (issue #14: 1-Wire
-// conversions) has to be non-blocking or run in another task, with a lock
-// around Node as ro_node.hpp says.
+// master gets no reply. Call OneWireService::step() at most once per
+// pass (issue #19): it makes one bus call of up to about 1 ms. Anything slower
+// has to run in another task, with a lock around Node as ro_node.hpp says.
 void loop() {
     if (server != nullptr) {
         server->poll();

@@ -45,6 +45,10 @@ void Node::publish(reg::Snapshot snapshot, bool committed) {
     front_ = back;
 }
 
+void Node::set_onewire_age(std::uint16_t age_ms) {
+    buffers_[front_][reg::ADDR_ONEWIRE_AGE_MS - reg::INPUT_START] = age_ms;
+}
+
 void Node::copy_input_registers(std::uint16_t (&words)[reg::INPUT_COUNT]) const {
     std::memcpy(words, buffers_[front_], sizeof(words));
 }

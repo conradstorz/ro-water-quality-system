@@ -1,5 +1,5 @@
 # Sensor ESP32 firmware
-Sensor-node firmware. So far: node identity, an empty snapshot and the Modbus RTU server, built for the PC and for the ESP32-S3. There are no sensor drivers, calibration store or watchdog yet; they must follow the subsystem specification. Runtime: ADR-0007. Do not put actuator logic here.
+Sensor-node firmware. So far: node identity, the Modbus RTU server and the 1-Wire probe service. The service runs only in the PC build, on a fake bus; the ESP32-S3 build has no 1-Wire bus driver yet (issue #19) and serves an empty snapshot. There are no other sensor drivers, and no calibration store or watchdog yet; they must follow the subsystem specification. Runtime: ADR-0007. Do not put actuator logic here.
 
 - `lib/sensor_node/`: the node logic, with no Arduino or ESP-IDF includes.
 - `src/host/`: PC program with fake hardware (env `native`).
@@ -30,6 +30,17 @@ Before erasing or flashing. These replace the bring-up probe's list for this fir
 - Only the bench wiring below on the headers.
 - Erasing destroys the image on the board. The factory image is backed up (ADR-0012 bench note).
 - No eFuse is written.
+
+## 1-Wire probe service
+`lib/sensor_node/src/ro_onewire.*`, behind the `OneWireBus` interface in `ro_hal.hpp`. Each acquisition searches the bus, starts one conversion on all probes, waits 750 ms without blocking, reads each DS18B20 and commits one snapshot. `step()` makes at most one bus call, so that Modbus frames are not split.
+
+- **Rescan interval: 2 s, a bench value.** `ONEWIRE_INTERVAL_US`; every acquisition rescans. The production value is TBD (ADR-0009).
+- A value is valid only if the ROM and scratchpad CRCs are good, the configuration byte has its fixed bits, and the temperature is within -55 to +125 degC. The last two catch a line stuck low, whose all-zero data passes the CRC as 0.00 degC.
+- A device with a bad ROM CRC gets no slot; `onewire_bus_status` shows crc_errors.
+- An empty bus is a completed acquisition: it commits no devices and sets no_presence. The node is then operational.
+- Only family 0x28 is read. Every other family, DS2438 included, shows its ROM ID and unsupported_family.
+- Not yet reported (issue #15): missing and stale slots, a shorted bus, and fault bit 10. Until then an unplugged probe's slot disappears at the next acquisition.
+- A DS18B20 that resets between conversion and read returns 85.00 degC with a good CRC. This is not detected (issue #15 or the bench run).
 
 ## Known limitations
 - If the UART does not open, the server is not started: the node is silent and reports nothing.

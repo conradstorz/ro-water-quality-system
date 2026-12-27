@@ -27,4 +27,4 @@
 
 **Version 1 circuit (owner, 2026-12-14, ADR-0012):** GPIO38 drives the bus directly, with a 4.7 kohm pull-up to 3.3 V. Devices are powered from 3.3 V, not 5 V. There is no DS2482, series resistor, fuse or ESD part. The board has screw terminals, and the Nilight plug goes on the cable. Long cables are unproven. The protocol and the monitoring-only rule do not change.
 
-**TBD (do not guess):** connector cavity numbering and voltage/current rating; maximum cable length and device count; rescan interval; supported DS2438 variants and other families.
+**TBD (do not guess):** connector cavity numbering and voltage/current rating; maximum cable length and device count; production rescan interval (the firmware uses 2 s as a bench value, issue #14); supported DS2438 variants and other families.
