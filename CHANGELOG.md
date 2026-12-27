@@ -180,3 +180,6 @@
 
 ## Carrier version 1 bring-up and order list — 2026-12-26
 - Added `CARRIER_V1_BRINGUP.md` (power-up steps, fuse check and log) and `CARRIER_V1_ORDER.md` (priced parts list). Corrected the PCB spec's status, and confirmed the radar's 5 V supply, 3.3 V logic and pin order from its manual (ADR-0014). No circuit, pin or protocol change.
+
+## Carrier version 1 fuse gate and rules check — 2026-12-26
+- The F1 fuse check now comes before ordering, because a failure may change the footprint. Checked the board against the owner's general design rules 19-25 (`CARRIER_V1_PCB_SPEC.md`, section 8): one accepted exception, the L7812 input at 69 % of its maximum. No circuit, pin or protocol change.
