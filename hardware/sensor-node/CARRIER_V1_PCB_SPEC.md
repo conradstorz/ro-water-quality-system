@@ -1,6 +1,6 @@
 # Carrier version 1: through-hole PCB specification
 
-**Status:** layout approved by the owner (2026-12-14), and every ordering gate in section 7 is ticked (2026-12-26). The owner decides whether and when to order. The schematic, module footprints and layout are in `kicad/carrier-v1.kicad_pro` (KiCad 10). The scripts in `kicad/tools/` generate every KiCad file except `carrier-v1.kicad_dru`; change the scripts and run `kicad/tools/build.sh`, because a rebuild overwrites edits made in KiCad. The order list and cost are in `CARRIER_V1_ORDER.md`; first power-up and the test log are in `CARRIER_V1_BRINGUP.md`.
+**Status:** layout approved by the owner (2026-12-14), and every ordering gate in section 7 is ticked except the fuse check (2026-12-26). **Do not order until that passes.** The owner then decides whether and when to order. The schematic, module footprints and layout are in `kicad/carrier-v1.kicad_pro` (KiCad 10). The scripts in `kicad/tools/` generate every KiCad file except `carrier-v1.kicad_dru`; change the scripts and run `kicad/tools/build.sh`, because a rebuild overwrites edits made in KiCad. The order list and cost are in `CARRIER_V1_ORDER.md`; first power-up and the test log are in `CARRIER_V1_BRINGUP.md`.
 
 ADR-0012 decides the circuit and wins over this file. GPIOs come from `pinout.yaml`, the trunk from `hardware/interconnect/pinout.yaml`, and module measurements from `CARRIER_V1_PARTS.md`. Dimensions here are owner measurements or **TBD**; none is taken from a photo, except where a row says so.
 
@@ -140,10 +140,10 @@ The ADR-0012 bring-up test is not an ordering gate (owner, 2026-12-26). It runs 
 **Before applying power**
 - [ ] Power brick: check output voltage and polarity with a meter. Version 1 has no reverse-polarity protection.
 - [ ] U6, if fitted: check its corner labels against the carrier silkscreen.
-- [ ] F1 has no stated DC rating: blow a spare on the 24 V supply first (`CARRIER_V1_BRINGUP.md`, section 1). If it does not clear cleanly, use a fuse with a stated DC rating.
 - [ ] Follow the power-up steps in `CARRIER_V1_BRINGUP.md`, section 3, and fill in its log.
 
 **Before ordering**
+- [ ] Fuse F1 has no stated DC rating. Check the power brick, then blow a spare fuse on it (`CARRIER_V1_BRINGUP.md`, section 1, steps 1 and 2). If it does not clear cleanly, choose a fuse with a stated DC rating before ordering, because its size may change the F1 footprint.
 - [x] Radar U8 supply, logic level and pin order (ADR-0014), checked against the Hi-Link LD2410C manual V1.00 (2026-12-26): 5 V, 3.3 V logic, pins TX, RX, OUT, GND, VCC. All match the board.
 - [x] Hole-grid fit: U2 rows 10 holes apart, U5 rows 4 holes apart. Both fit (owner, 2026-12-14).
 - [x] ESP32 header `walk`: passed, every header label matched its GPIO (owner, 2026-12-14).
@@ -151,3 +151,36 @@ The ADR-0012 bring-up test is not an ordering gate (owner, 2026-12-26). It runs 
 - [x] KiCad DRC clean and the board matches the schematic, checked by the same test (2026-12-14). Repeat after any board change.
 - [x] Owner review of the layout: approved (owner, 2026-12-14).
 - [x] 1:1 paper print with every real module and connector placed on it: `kicad/carrier-v1-fit-check-letter-1to1.pdf`, printed at 100 %. Lay each module parts side up (U8 antenna side up): its own pin labels must match the printed ones, because a mirrored footprint would pass every software check. Make a new print after any board change. Passed for the 100 × 100 mm board (commit 5f55e84): the scale bar measured exactly 100 mm and every module fitted (owner, 2026-12-14).
+
+## 8. Check against the owner's general design rules (2026-12-26)
+Rules 19-25 of the owner's electronics rules, which were written after this board was laid out. No circuit or layout change is needed.
+
+| Rule | Result |
+|---|---|
+| 19. No mains on the board | Met. The 24 V brick is bought. **Open:** check its label for a safety certification mark |
+| 20. One bought DC supply, a fuse at the input, a buck module for 5 V | Met. A supply plugged in at the main controller bypasses F1, so it needs its own fuse |
+| 21. Outputs default to off | Met. The board drives no pump, valve or heater. The RS485 driver is held off at boot by the 1 kΩ on GPIO21 |
+| 22. Hardware cutoff for fire, flood and injury | F1 is the only one, so it depends on the fuse check in section 7. **F1 does not protect the 5 V wiring:** 1 A at 24 V is 24 W, so a 5 V short of up to about 4 A may not blow it. The LM2596 module's own current limit is the only other protection, and it is not verified. Keep the J5 wires short and thick (20 AWG, the largest that fits) |
+| 23. Half rating | Met, with one exception, below |
+| 24. ESP32 by default | Met |
+| 25. Four documents | Schematic, priced parts list and bring-up log exist. **Missing:** a wiring table with wire colours. Section 5 has the pins and destinations; the colours are for the owner to choose |
+
+**Half rating, in normal operation:**
+
+| Part | Load | Rating | Used |
+|---|---|---|---|
+| **U9 input voltage** | 24 V | 35 V absolute maximum | **69 %** |
+| U9 output current | 50 mA (allowance) | 1.5 A | 3 % |
+| C2 | 24 V | 50 V | 48 %; above half if the brick gives more than 25 V |
+| C3 | 12 V | 50 V | 24 % |
+| C1 | 3.3 V | 16 V (the part in `CARRIER_V1_ORDER.md`) | 21 % |
+| R23, 470 Ω | 0.19 W at 20 mA | 0.5 W | 38 %. A wiring fault exceeds the rating, by design |
+| R24, 100 Ω | 0.04 W at 20 mA | 0.25 W | 16 % |
+| Pulse pull-ups, 2.2 kΩ | 0.07 W with the output low | 0.25 W | 26 % |
+| Every other fitted resistor | 0.03 W or less | 0.25 W | 11 % or less |
+| 24 V tracks, 1 mm | 1 A, limited by F1 | about 2 A at a 10 °C rise | 50 % |
+| 5 V tracks, 1 mm | about 1.0 A (the reference budget of 0.82 A plus 0.2 A for the radar) | about 2 A at a 10 °C rise | about 50 % |
+
+- **U9 exception:** accepted for version 1. ST specifies the L7812C's output for inputs of 14.5 to 27 V and its line regulation up to 30 V (DS0422 Rev 38, Tables 1 and 15), so 24 V is normal use. The supply is clean by version 1's conditions of use, and a different regulator would add cost.
+- **Not checked, because the figures are not known:** the header pins, the JP1 cap, the harness wire and the thermistor resistors R18-R20. The headers and JP1 need at least 2 A per pin.
+- F1 is sized to protect the wiring, and modules run within their supply range, so the half-rating rule does not cover them.

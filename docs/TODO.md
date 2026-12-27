@@ -66,7 +66,7 @@ Added 2026-11-23. Replace every hardware TBD with a specific part, value or meas
 - [ ] **Trunk cable and 1-Wire connector:** RJ45 cable type, and the Nilight connector's cavity numbering and ratings.
 
 ### Claude to design (sensor-node carrier board; no owner facts needed)
-**Version 1 is settled (2026-12-14):** ADR-0012 defines it. The schematic and PCB layout are done. Next step: the owner chooses whether to breadboard an RO skid node or order the first PCB (`CARRIER_V1_ORDER.md`), and runs `CARRIER_V1_BRINGUP.md` and the bring-up test on it. The items below describe the reference design in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, the starting point for version 2.
+**Version 1 is settled (2026-12-14):** ADR-0012 defines it. The schematic and PCB layout are done. Next step: the owner does the fuse check (`CARRIER_V1_BRINGUP.md`, section 1, steps 1 and 2), then chooses whether to breadboard an RO skid node or order the first PCB (`CARRIER_V1_ORDER.md`), and runs `CARRIER_V1_BRINGUP.md` and the bring-up test on it. The items below describe the reference design in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`, the starting point for version 2.
 
 Designed 2026-11-23; the circuits are in `hardware/sensor-node/CARRIER_CIRCUIT_REFERENCE.md`. Where a design part is done but an owner fact remains, the box is ticked and the remaining fact is noted.
 - [x] Full GPIO map for the ESP32-S3 carrier: avoid strapping pins (0, 3, 45, 46), USB (19/20) and JTAG (39-42); keep GPIO1 for pressure (ADR-0010); reserve two GPIOs for the diagnostic buttons (section above). Recorded in `hardware/sensor-node/pinout.yaml` (generic ESP32-S3 N16R8 board, DevKitC-1 pin-compatible, owner-supplied 2026-11-25; buttons on GPIO10 and GPIO47).

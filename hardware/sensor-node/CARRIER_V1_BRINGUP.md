@@ -5,7 +5,9 @@ Use this for every new version 1 board. ADR-0012 decides the circuit; pin orders
 **Version 1 has no reverse-polarity or miswiring protection.** Switch the 24 V off and wait for TP1 to fall below 1 V before fitting or soldering anything. No pump, valve or mains wiring is connected during bring-up.
 
 ## 1. Before the board
-1. **Power brick (GPJYD CJ-2406):** read the label, then measure the plug. Record voltage, polarity and rated current. Stop unless it gives about 24 V and the harness puts + on J1 "+".
+**Do steps 1 and 2 before ordering the boards:** a failed fuse check may change the F1 footprint.
+
+1. **Power brick (GPJYD CJ-2406):** read the label, then measure the plug. Record voltage, polarity, rated current and any safety certification mark. Stop unless it gives about 24 V and the harness puts + on J1 "+".
 2. **Fuse check.** F1 is the board's only protection against overheated wiring. It is marked 1 A, 250 V, with no DC rating stated, so test a spare from the same batch:
    - Clip the spare across the 24 V supply inside a covered metal tin or ceramic dish, on a surface that cannot burn. Wear eye protection. Keep your hands clear and have a switch or plug within reach.
    - Switch on for 5 seconds at most, then off.

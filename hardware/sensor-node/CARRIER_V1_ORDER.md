@@ -47,7 +47,7 @@ ESP32 board, MAX3485 module, two ADS1115 boards, level shifter, LCD, radar, LM25
 - **A fuse with a stated DC rating:** only if the fuse check fails. None was confirmed in the 3.6 × 10 mm size; the 1 A Littelfuse parts found list 250 VAC only.
 
 ## Before clicking "order"
-Every item in `CARRIER_V1_PCB_SPEC.md`, section 7, "Before ordering" must be ticked.
+Every item in `CARRIER_V1_PCB_SPEC.md`, section 7, "Before ordering" must be ticked. **The fuse check is still open (2026-12-26).**
 
 ## Price sources
 - [JLCPCB price discussion](https://3dpcb.space/blog/jlcpcb-vs-pcbway/)
