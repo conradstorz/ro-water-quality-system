@@ -72,15 +72,40 @@ class NodeProcess:
         :param rom: 64-bit ROM ID, family code in the low byte.
         :param scratchpad: The 9 bytes the probe holds after its next conversion.
         """
+        self._command(f"probe {probe_text(rom, scratchpad)}")
+
+    def remove_probe(self, rom: int) -> None:
+        """Unplug the fake probe with this ROM ID."""
+        self._command(f"remove {_rom_text(rom)}")
+
+    def set_bus_fault(self, name: str) -> None:
+        """Break the fake bus, or repair it with ``none``."""
+        self._command(f"bus-fault {name}")
+
+    def set_probe_fault(self, rom: int, name: str) -> None:
+        """Make one fake probe ``deaf`` to converts, or ``brownout`` during them."""
+        self._command(f"probe-fault {_rom_text(rom)} {name}")
+
+    def advance_clock(self, ms: int) -> None:
+        """Jump the node's 1-Wire clock ahead by ``ms`` milliseconds."""
+        self._command(f"advance {ms}")
+
+    def _command(self, text: str) -> None:
+        """Send one command and wait until the node program has applied it."""
         assert self.proc.stdin is not None
-        self.proc.stdin.write(f"probe {probe_text(rom, scratchpad)}\n")
+        self.proc.stdin.write(text + "\n")
         self.proc.stdin.flush()
-        assert _read_line(self.proc) == "OK\n"
+        assert _read_line(self.proc) == "OK\n", text
+
+
+def _rom_text(rom: int) -> str:
+    """:returns: A ROM ID as the node program takes it, in wire order."""
+    return rom.to_bytes(8, "little").hex()
 
 
 def probe_text(rom: int, scratchpad: bytes) -> str:
     """:returns: A probe as the node program takes it, both parts in wire order."""
-    return f"{rom.to_bytes(8, 'little').hex()}:{scratchpad.hex()}"
+    return f"{_rom_text(rom)}:{scratchpad.hex()}"
 
 
 NodeRunner = Callable[..., AbstractContextManager[int]]
@@ -125,7 +150,7 @@ def run_onewire_node(node_program: Path) -> OneWireNodeRunner:
 
     Positional arguments are ``(rom, scratchpad)`` pairs, one per probe.
     ``time_scale`` speeds up 1-Wire time only; Modbus timing stays real.
-    ``bus_fault`` is ``mute`` or ``stuck-low``.
+    ``bus_fault`` breaks the bus from the start.
     """
 
     def run(

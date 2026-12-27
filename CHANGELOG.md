@@ -186,3 +186,4 @@
 
 ## Sensor node: 1-Wire probe service — 2026-12-26
 - Sensor-node firmware, PC build (issue #14): DS18B20 probes on a fake 1-Wire bus appear in registers 140-199 with ROM ID, temperature, present and valid; each completed acquisition commits one snapshot. ROM and scratchpad CRCs are checked, and implausible data is not valid. The rescan interval is 2 s, a bench value. The ESP32-S3 build has no bus driver yet (issue #19). No protocol change.
+- Probe faults (issue #15): removed probes are marked missing, unrenewed values stale, and a shorted bus is reported without further resets until the line is high again. Fault bit 10 is raised. A probe that misses the convert command, or restarts while converting (85.00 degC), no longer shows a valid value. No protocol change.
