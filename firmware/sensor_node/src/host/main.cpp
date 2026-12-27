@@ -2,7 +2,7 @@
 // "UART" being a TCP socket carrying Modbus RTU frames. Test tool only.
 //
 // Usage: program [--id-jumpers MASK] [--no-commit] [--set FIELD=VALUE]... [--stall-ms N]
-//                [--onewire] [--probe ROM:SCRATCHPAD]... [--bus-fault mute|stuck-low]
+//                [--onewire] [--probe ROM:SCRATCHPAD]... [--bus-fault NAME]
 //                [--time-scale N]
 //   --id-jumpers  fake jumper links, bit n = NODE_ID_n (default 0: none)
 //   --no-commit   test only: serve without the boot-time snapshot commit
@@ -11,11 +11,14 @@
 //   --onewire     acquire from a fake 1-Wire bus instead of the boot-time commit
 //   --probe       attach a fake probe; ROM (8 bytes) and the scratchpad it holds
 //                 after a conversion (9 bytes) are hex in wire order
-//   --bus-fault   answer resets, then read as all ones or all zeros
+//   --bus-fault   see FakeOneWireBus::set_fault()
 //   --time-scale  run 1-Wire time N times faster; Modbus timing stays real
 // Prints "PORT n" once it is listening on 127.0.0.1. Then takes commands on
 // stdin and answers "OK" or "ERROR" to each:
 //   probe ROM:SCRATCHPAD  attach a probe, or change what it converts next
+//   remove ROM            unplug a probe
+//   bus-fault NAME        see FakeOneWireBus::set_fault()
+//   probe-fault ROM NAME  see FakeOneWireBus::set_probe_fault()
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -264,7 +267,13 @@ int main(int argc, char** argv) {
     // many steps fit between two polls.
     const auto run_tasks = [&] {
         for (const std::string& line : commands.take()) {
-            const bool ok = line.rfind("probe ", 0) == 0 && bus.set_probe(line.substr(6));
+            const std::size_t space = line.find(' ');
+            const std::string name = line.substr(0, space);
+            const std::string rest = space == std::string::npos ? "" : line.substr(space + 1);
+            const bool ok = (name == "probe" && bus.set_probe(rest)) ||
+                            (name == "remove" && bus.remove_probe(rest)) ||
+                            (name == "bus-fault" && bus.set_fault(rest)) ||
+                            (name == "probe-fault" && bus.set_probe_fault(rest));
             std::printf(ok ? "OK\n" : "ERROR\n");
             std::fflush(stdout);
         }

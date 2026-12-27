@@ -3,6 +3,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -33,20 +34,57 @@ public:
         return true;
     }
 
-    // Break the bus: a presence pulse still comes, but afterwards the line reads
-    // all ones ("mute") or all zeros ("stuck-low").
-    bool set_fault(const std::string& name) {
-        fault_ = name == "mute" ? Fault::MUTE : Fault::STUCK_LOW;
-        return name == "mute" || name == "stuck-low";
+    // Unplug the probe with this ROM (hex, wire order).
+    bool remove_probe(const std::string& rom) {
+        for (std::size_t i = 0; i < probes_.size(); ++i) {
+            if (matches(probes_[i], rom)) {
+                probes_.erase(probes_.begin() + static_cast<std::ptrdiff_t>(i));
+                return true;
+            }
+        }
+        return false;
     }
 
-    bool reset() override {
+    // Break the bus, or repair it ("none"). "mute" and "stuck-low" still answer
+    // a reset, but afterwards the line reads all ones or all zeros. "short"
+    // allows one reset; another one before the repair destroys the bus for good.
+    bool set_fault(const std::string& name) {
+        fault_ = name == "mute"        ? Fault::MUTE
+                 : name == "stuck-low" ? Fault::STUCK_LOW
+                 : name == "short"     ? Fault::SHORT
+                                       : Fault::NONE;
+        return fault_ != Fault::NONE || name == "none";
+    }
+
+    // Make the probe "ROM NAME" ignore convert commands ("deaf"), or lose power
+    // during every conversion ("brownout"), or neither ("none").
+    bool set_probe_fault(const std::string& text) {
+        const std::string name = text.size() > 17 ? text.substr(17) : "";
+        for (Probe& probe : probes_) {
+            if (matches(probe, text.substr(0, 16))) {
+                probe.deaf = name == "deaf";
+                probe.brownout = name == "brownout";
+                return probe.deaf || probe.brownout || name == "none";
+            }
+        }
+        return false;
+    }
+
+    bool line_high() override { return fault_ != Fault::SHORT && !burnt_out_; }
+
+    Reset reset() override {
+        if (fault_ == Fault::SHORT || burnt_out_) {
+            burnt_out_ = burnt_out_ || reset_in_short_;
+            reset_in_short_ = true;
+            return Reset::SHORTED;
+        }
+        reset_in_short_ = false;
         for (Probe& probe : probes_) {
             probe.selected = true;
         }
         mode_ = Mode::ROM_COMMAND;
         position_ = 0;
-        return !probes_.empty() || fault_ != Fault::NONE;
+        return !probes_.empty() || fault_ != Fault::NONE ? Reset::PRESENCE : Reset::NO_PRESENCE;
     }
 
     void write_byte(std::uint8_t value) override {
@@ -68,9 +106,9 @@ public:
                 break;
             case Mode::FUNCTION:
                 position_ = 0;
-                mode_ = value == 0xBE ? Mode::READ : Mode::IDLE;
+                mode_ = value == 0xBE ? Mode::READ : value == 0x44 ? Mode::BUSY : Mode::IDLE;
                 for (Probe& probe : probes_) {
-                    if (value == 0x44 && probe.selected) {
+                    if (value == 0x44 && probe.selected && !probe.deaf) {
                         probe.converting = true;
                         probe.started_us = clock_.now_us();
                     }
@@ -86,6 +124,12 @@ public:
             return fault_ == Fault::MUTE ? 0xFF : 0x00;
         }
         std::uint8_t line = 0xFF;  // pulled up when nobody answers
+        if (mode_ == Mode::BUSY) {  // a converting probe answers read slots with 0
+            for (Probe& probe : probes_) {
+                scratchpad(probe);
+                line = probe.selected && probe.converting ? 0x00 : line;
+            }
+        }
         if (mode_ == Mode::READ && position_ < 9) {
             for (Probe& probe : probes_) {
                 if (probe.selected) {
@@ -126,20 +170,24 @@ public:
 
 private:
     using Scratchpad = std::array<std::uint8_t, 9>;
-    enum class Mode { IDLE, ROM_COMMAND, SEARCH, MATCH, FUNCTION, READ };
+    enum class Mode { IDLE, ROM_COMMAND, SEARCH, MATCH, FUNCTION, READ, BUSY };
 
-    enum class Fault { NONE, MUTE, STUCK_LOW };
+    enum class Fault { NONE, MUTE, STUCK_LOW, SHORT };
 
     // The longest conversion the datasheet allows, at 12 bits.
     static constexpr std::uint32_t CONVERSION_US = 750000;
 
+    // 85 degC with a good CRC, as after power-on.
+    static constexpr Scratchpad POWER_ON{0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10, 0x1C};
+
     struct Probe {
         std::array<std::uint8_t, 8> rom{};
-        // 85 degC with a good CRC, as after power-on.
-        Scratchpad held{0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10, 0x1C};
+        Scratchpad held = POWER_ON;
         Scratchpad next{};
         bool selected = false;
         bool converting = false;
+        bool deaf = false;
+        bool brownout = false;
         std::uint32_t started_us = 0;
     };
 
@@ -147,9 +195,14 @@ private:
     const Scratchpad& scratchpad(Probe& probe) {
         if (probe.converting && clock_.now_us() - probe.started_us >= CONVERSION_US) {
             probe.converting = false;
-            probe.held = probe.next;
+            probe.held = probe.brownout ? POWER_ON : probe.next;
         }
         return probe.held;
+    }
+
+    static bool matches(const Probe& probe, const std::string& rom) {
+        std::array<std::uint8_t, 8> bytes{};
+        return parse_hex(rom, bytes.data(), bytes.size()) && bytes == probe.rom;
     }
 
     static bool parse_hex(const std::string& text, std::uint8_t* bytes, std::size_t size) {
@@ -169,4 +222,6 @@ private:
     Mode mode_ = Mode::IDLE;
     std::size_t position_ = 0;
     Fault fault_ = Fault::NONE;
+    bool reset_in_short_ = false;
+    bool burnt_out_ = false;
 };

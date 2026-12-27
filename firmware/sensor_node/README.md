@@ -32,16 +32,20 @@ Before erasing or flashing. These replace the bring-up probe's list for this fir
 - No eFuse is written.
 
 ## 1-Wire probe service
-`lib/sensor_node/src/ro_onewire.*`, behind the `OneWireBus` interface in `ro_hal.hpp`. Each acquisition searches the bus, starts one conversion on all probes, waits 750 ms without blocking, reads each DS18B20 and commits one snapshot. `step()` makes at most one bus call, so that Modbus frames are not split.
+`lib/sensor_node/src/ro_onewire.*`, behind the `OneWireBus` interface in `ro_hal.hpp`. Each acquisition searches the bus, starts a conversion on each probe and checks that it began, waits 750 ms without blocking, reads each DS18B20 and commits one snapshot. `step()` makes at most one bus call, so that Modbus frames are not split.
 
 - **Rescan interval: 2 s, a bench value.** `ONEWIRE_INTERVAL_US`; every acquisition rescans. The production value is TBD (ADR-0009).
 - A value is valid only if the ROM and scratchpad CRCs are good, the configuration byte has its fixed bits, and the temperature is within -55 to +125 degC. The last two catch a line stuck low, whose all-zero data passes the CRC as 0.00 degC.
 - A device with a bad ROM CRC gets no slot; `onewire_bus_status` shows crc_errors. It also does when a device answers the reset but the search then fails.
 - With more than 8 devices, `onewire_scan_generation` follows only the 8 listed. With more than 32, the 8 listed may not be the lowest.
-- An empty bus is a completed acquisition: it commits no devices and sets no_presence. The node is then operational.
+- An empty bus is a completed acquisition: it commits no devices and sets no_presence. The node is then operational. It also raises fault bit 10, even on a node that never had a probe.
 - Only family 0x28 is read. Every other family, DS2438 included, shows its ROM ID and unsupported_family.
-- Not yet reported (issue #15): missing and stale slots, a shorted bus, and fault bit 10. Until then an unplugged probe's slot disappears at the next acquisition.
-- Two old or wrong values are not detected and show as valid (for issue #15): a probe that misses the convert command returns its previous temperature, and one that resets between conversion and read returns 85.00 degC. Both have a good CRC.
+- **Missing:** a probe that disappears keeps its slot, marked missing, until it returns or the node restarts. Present devices take its slot if all 8 are needed.
+- **Stale:** the node could not renew the value: the search failed, the bus is shorted, or the probe did not start its conversion. A stale slot has no value and is not valid.
+- **Short:** after a reset finds the line low, the node issues no more resets (ADR-0012). It senses the line at each acquisition and resumes when it is high.
+- **Fault bit 10** is raised by any bus status bit, and by any DS18B20 without a valid value or any missing device. It never changes `validity_mask`.
+- **85.00 degC is never valid.** It is the DS18B20's power-on value, so it also appears after a supply dip during a conversion. A true reading of exactly 85.00 degC is lost.
+- The start of a conversion is checked by reading the busy signal, which needs externally powered probes (the bench wiring). Unverified on hardware.
 
 ## Known limitations
 - If the UART does not open, the server is not started: the node is silent and reports nothing.

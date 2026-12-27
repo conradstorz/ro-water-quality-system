@@ -51,8 +51,15 @@ public:
         bool taken;       // the bit written: devices that differ drop out
     };
 
-    // Reset pulse; true if any device answered with a presence pulse.
-    virtual bool reset() = 0;
+    enum class Reset : std::uint8_t {
+        PRESENCE,     // a device answered with a presence pulse
+        NO_PRESENCE,  // the line stayed high
+        SHORTED,      // the line stayed low
+    };
+
+    virtual Reset reset() = 0;
+    // Sense the line without driving it (DS2482: status bit LL).
+    virtual bool line_high() = 0;
     virtual void write_byte(std::uint8_t value) = 0;
     virtual std::uint8_t read_byte() = 0;
     // One step of a ROM search: read a bit and its complement, then write the
