@@ -40,4 +40,27 @@ protected:
     ~NodeIdInputs() = default;
 };
 
+// A 1-Wire bus master: a GPIO, or a DS2482 whose commands these calls match.
+// Bytes go low bit first. A call may block for its own time on the bus, but at
+// most about 1 ms: a stall as long as the Modbus frame gap (2 ms) loses requests.
+class OneWireBus {
+public:
+    struct Triplet {
+        bool id_bit;      // wired AND of the devices' next ROM bit
+        bool complement;  // wired AND of its complement
+        bool taken;       // the bit written: devices that differ drop out
+    };
+
+    // Reset pulse; true if any device answered with a presence pulse.
+    virtual bool reset() = 0;
+    virtual void write_byte(std::uint8_t value) = 0;
+    virtual std::uint8_t read_byte() = 0;
+    // One step of a ROM search: read a bit and its complement, then write the
+    // bit read, or `direction` if devices with both values answered.
+    virtual Triplet triplet(bool direction) = 0;
+
+protected:
+    ~OneWireBus() = default;
+};
+
 }  // namespace ro::node

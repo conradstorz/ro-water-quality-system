@@ -8,6 +8,7 @@ import subprocess
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -45,8 +46,8 @@ def node_program(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return program
 
 
-def _first_line(proc: subprocess.Popen[str]) -> str:
-    """Read the program's first output line without hanging on a silent program."""
+def _read_line(proc: subprocess.Popen[str]) -> str:
+    """Read one line of the program's output without hanging on a silent program."""
     lines: queue.Queue[str] = queue.Queue()
     assert proc.stdout is not None
     threading.Thread(target=lambda: lines.put(proc.stdout.readline()), daemon=True).start()
@@ -56,7 +57,51 @@ def _first_line(proc: subprocess.Popen[str]) -> str:
         return ""
 
 
+@dataclass(frozen=True)
+class NodeProcess:
+    """A running node: its TCP port and its fake 1-Wire bus."""
+
+    port: int
+    proc: subprocess.Popen[str]
+
+    def set_probe(self, rom: int, scratchpad: bytes) -> None:
+        """Attach a fake probe, or change what an attached one converts next.
+
+        Returns once the node program has applied it.
+
+        :param rom: 64-bit ROM ID, family code in the low byte.
+        :param scratchpad: The 9 bytes the probe holds after its next conversion.
+        """
+        assert self.proc.stdin is not None
+        self.proc.stdin.write(f"probe {probe_text(rom, scratchpad)}\n")
+        self.proc.stdin.flush()
+        assert _read_line(self.proc) == "OK\n"
+
+
+def probe_text(rom: int, scratchpad: bytes) -> str:
+    """:returns: A probe as the node program takes it, both parts in wire order."""
+    return f"{rom.to_bytes(8, 'little').hex()}:{scratchpad.hex()}"
+
+
 NodeRunner = Callable[..., AbstractContextManager[int]]
+OneWireNodeRunner = Callable[..., AbstractContextManager[NodeProcess]]
+
+
+@contextlib.contextmanager
+def _running(node_program: Path, *args: str) -> Iterator[NodeProcess]:
+    proc = subprocess.Popen(
+        [str(node_program), *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    try:
+        line = _read_line(proc)
+        assert line.startswith("PORT "), f"node did not start: {line!r}, exit {proc.poll()}"
+        yield NodeProcess(int(line.split()[1]), proc)
+    finally:
+        proc.kill()
+        proc.wait(timeout=10)
+        for pipe in (proc.stdin, proc.stdout):
+            if pipe is not None:
+                pipe.close()
 
 
 @pytest.fixture(scope="session")
@@ -68,15 +113,30 @@ def run_node(node_program: Path) -> NodeRunner:
 
     @contextlib.contextmanager
     def run(*args: str) -> Iterator[int]:
-        proc = subprocess.Popen([str(node_program), *args], stdout=subprocess.PIPE, text=True)
-        try:
-            line = _first_line(proc)
-            assert line.startswith("PORT "), f"node did not start: {line!r}, exit {proc.poll()}"
-            yield int(line.split()[1])
-        finally:
-            proc.kill()
-            proc.wait(timeout=10)
-            if proc.stdout is not None:
-                proc.stdout.close()
+        with _running(node_program, *args) as node:
+            yield node.port
+
+    return run
+
+
+@pytest.fixture(scope="session")
+def run_onewire_node(node_program: Path) -> OneWireNodeRunner:
+    """Return a context manager that runs unit 1 with a fake 1-Wire bus.
+
+    Positional arguments are ``(rom, scratchpad)`` pairs, one per probe.
+    ``time_scale`` speeds up 1-Wire time only; Modbus timing stays real.
+    ``bus_fault`` is ``mute`` or ``stuck-low``.
+    """
+
+    def run(
+        *probes: tuple[int, bytes], time_scale: int = 50, bus_fault: str | None = None
+    ) -> AbstractContextManager[NodeProcess]:
+        args = [arg for probe in probes for arg in ("--probe", probe_text(*probe))]
+        if bus_fault is not None:
+            args += ["--bus-fault", bus_fault]
+        return _running(
+            node_program, "--id-jumpers", "1", "--onewire",
+            "--time-scale", str(time_scale), *args,
+        )  # fmt: skip
 
     return run
