@@ -41,6 +41,8 @@ private:
     static constexpr std::size_t SLOT_COUNT = 8;  // register map, 144-199
     // Ends a search that line noise would keep going.
     static constexpr int MAX_SEARCH_PASSES = 32;
+    // A device that this many failed searches in a row did not find is missing.
+    static constexpr std::uint8_t MAX_UNSEEN = 10;
     static constexpr std::size_t ROM_BYTES = 8;
     static constexpr std::size_t SCRATCHPAD_BYTES = 9;
 
@@ -64,6 +66,7 @@ private:
         std::uint64_t rom = 0;  // family code in the low byte, CRC in the high
         std::int16_t primary = 0;
         std::uint16_t status = 0;
+        std::uint8_t unseen = 0;  // failed searches in a row that did not find it
     };
 
     struct Scan {
@@ -79,7 +82,8 @@ private:
     // because no device answered or the line is shorted.
     bool reset_then(State next);
     // Give the published devices that scan_ lacks a slot, as far as there are
-    // free slots: marked missing, or stale if the scan was not complete.
+    // free slots: marked missing, or stale if the scan was not complete
+    // (after a failed search only MAX_UNSEEN times in a row).
     void keep_known_devices();
     static bool same_present_devices(const Scan& a, const Scan& b);
     void update_age();
@@ -93,8 +97,10 @@ private:
     void insert_device(std::size_t at, const Device& device);
     // Where a ROM is, or belongs, in scan_.
     std::size_t position_of(std::uint64_t rom) const;
-    // Start a round over all probes: convert, or read. False if there is none.
-    bool begin_round(bool reading);
+    enum class Round : std::uint8_t { CONVERT, READ };
+
+    // Start a round over all probes. False if there is none.
+    bool begin_round(Round round);
     // Address the next DS18B20, from index_ on; false if none is left. A probe
     // that did not start its conversion is not read.
     bool select_probe();
@@ -119,7 +125,7 @@ private:
     int branch_ = -1;       // bit where this pass takes the 1 branch
     int next_branch_ = -1;  // the same for the next pass; -1 when done
 
-    bool reading_ = false;   // which round over the probes
+    Round round_ = Round::CONVERT;
     std::size_t index_ = 0;  // device being addressed
     std::size_t byte_ = 0;
     std::uint8_t scratchpad_[SCRATCHPAD_BYTES] = {};

@@ -86,6 +86,10 @@ class NodeProcess:
         """Make one fake probe ``deaf`` to converts, or ``brownout`` during them."""
         self._command(f"probe-fault {_rom_text(rom)} {name}")
 
+    def advance_clock(self, ms: int) -> None:
+        """Jump the node's 1-Wire clock ahead by ``ms`` milliseconds."""
+        self._command(f"advance {ms}")
+
     def _command(self, text: str) -> None:
         """Send one command and wait until the node program has applied it."""
         assert self.proc.stdin is not None

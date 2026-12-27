@@ -41,8 +41,9 @@ Before erasing or flashing. These replace the bring-up probe's list for this fir
 - An empty bus is a completed acquisition: it commits no devices and sets no_presence. The node is then operational. It also raises fault bit 10, even on a node that never had a probe.
 - Only family 0x28 is read. Every other family, DS2438 included, shows its ROM ID and unsupported_family.
 - **Missing:** a probe that disappears keeps its slot, marked missing, until it returns or the node restarts. Present devices take its slot if all 8 are needed.
-- **Stale:** the node could not renew the value: the search failed, the bus is shorted, or the probe did not start its conversion. A stale slot has no value and is not valid.
-- **Short:** after a reset finds the line low, the node issues no more resets (ADR-0012). It senses the line at each acquisition and resumes when it is high.
+- **Stale:** the node could not renew the value: the search failed (after 10 failed searches in a row, a probe not found is missing instead), the bus is shorted, or the probe did not start its conversion. A stale slot has no value and is not valid.
+- **Short:** after a reset finds the line low, the node issues no more resets (issue #15). It senses the line at each acquisition and resumes when it is high.
+- **Age** counts from the last completed attempt, failed ones included. A failed attempt leaves no value, so no old value looks fresh.
 - **Fault bit 10** is raised by any bus status bit, and by any DS18B20 without a valid value or any missing device. It never changes `validity_mask`.
 - **85.00 degC is never valid.** It is the DS18B20's power-on value, so it also appears after a supply dip during a conversion. A true reading of exactly 85.00 degC is lost.
 - The start of a conversion is checked by reading the busy signal, which needs externally powered probes (the bench wiring). Unverified on hardware.

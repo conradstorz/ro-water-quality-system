@@ -439,3 +439,49 @@ def test_onewire_faults_leave_the_process_masks_alone(
         node.set_bus_fault(bus_fault)
         broken = _next_acquisition(node)
     assert (broken.validity_mask, broken.installed_mask, broken.module_status) == (0, 0, 1)
+
+
+def test_removed_probe_goes_missing_beside_an_unreadable_device(
+    run_onewire_node: OneWireNodeRunner,
+) -> None:
+    """Every search fails here, which must not keep a removed probe present for ever."""
+    bad_rom = SECOND ^ (1 << 56)  # one flipped bit in the ROM's CRC byte
+    with run_onewire_node((PROBE, scratchpad(0x0191)), (bad_rom, scratchpad(0))) as node:
+        before = _first_acquisition(node)
+        node.remove_probe(PROBE)
+        gone = _read_until(node, lambda s: s.onewire_s0_status == MISSING)
+    assert before.onewire_s0_status == PRESENT | VALID
+    assert (gone.onewire_device_count, gone.onewire_s0_primary) == (0, 0)
+    assert gone.onewire_bus_status == BUS_CRC_ERRORS
+    assert gone.fault_mask == ONEWIRE_BUS_FAULT
+    assert gone.onewire_scan_generation == before.onewire_scan_generation + 1
+
+
+@pytest.mark.parametrize(
+    ("passed_ms", "low", "high"), [(10000, 10000, 12000), (70000, 65535, 65535)]
+)
+def test_age_of_data_that_is_not_renewed(
+    run_onewire_node: OneWireNodeRunner, passed_ms: int, low: int, high: int
+) -> None:
+    with run_onewire_node((PROBE, scratchpad(0x0191)), time_scale=1) as node:
+        first = _first_acquisition(node)
+        node.advance_clock(passed_ms)
+        old = _read(node)
+        renewed = _read_until(node, lambda s: s.snapshot_sequence != first.snapshot_sequence)
+    assert old.snapshot_sequence == first.snapshot_sequence
+    assert low <= old.onewire_age_ms <= high
+    assert renewed.onewire_age_ms < 400
+
+
+@pytest.mark.parametrize("bus_fault", ["short", "mute"])
+def test_age_counts_from_the_last_completed_attempt(
+    run_onewire_node: OneWireNodeRunner, bus_fault: str
+) -> None:
+    """A failed attempt is news too: its slots hold no value, so none looks fresh."""
+    with run_onewire_node((PROBE, scratchpad(0x0191)), time_scale=1) as node:
+        first = _first_acquisition(node)
+        node.set_bus_fault(bus_fault)
+        node.advance_clock(10000)
+        failed = _read_until(node, lambda s: s.snapshot_sequence != first.snapshot_sequence)
+    assert failed.onewire_age_ms < 400
+    assert not any(slot.usable for slot in decode_slots(failed))

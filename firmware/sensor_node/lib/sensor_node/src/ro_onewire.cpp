@@ -104,7 +104,7 @@ bool OneWireService::step() {
             started_ = true;
             started_us_ = now;
             scan_ = Scan{};
-            // After a short, stop issuing resets (ADR-0012) until it is gone.
+            // After a short, issue no resets until it is gone (issue #15).
             if (shorted_ && !bus_.line_high()) {
                 return finish_without_devices(BUS_SHORT);
             }
@@ -138,9 +138,9 @@ bool OneWireService::step() {
             }
             return false;
         case State::PROBE_COMMAND:
-            bus_.write_byte(reading_ ? READ_SCRATCHPAD : CONVERT_T);
+            bus_.write_byte(round_ == Round::READ ? READ_SCRATCHPAD : CONVERT_T);
             byte_ = 0;
-            state_ = reading_ ? State::READ_SCRATCHPAD : State::CONVERT_CHECK;
+            state_ = round_ == Round::READ ? State::READ_SCRATCHPAD : State::CONVERT_CHECK;
             return false;
         case State::CONVERT_CHECK:
             // A converting DS18B20 answers read slots with 0. One that missed the
@@ -156,7 +156,7 @@ bool OneWireService::step() {
             return false;
         case State::CONVERTING:
             if (clock_.now_us() - converting_us_ >= DS18B20_CONVERSION_US) {
-                return !begin_round(true) && finish();
+                return !begin_round(Round::READ) && finish();
             }
             return false;
         case State::READ_SCRATCHPAD:
@@ -218,10 +218,14 @@ void OneWireService::keep_known_devices() {
         const std::uint64_t rom = known.rom;
         const std::size_t at = position_of(rom);
         if (at == scan_.count || scan_.devices[at].rom != rom) {
-            const bool may_be_there = !scan_.complete && (known.status & SLOT_PRESENT);
+            // A short says nothing about the devices, so it does not count.
+            const bool short_now = (scan_.bus_status & BUS_SHORT) != 0;
+            const auto unseen = static_cast<std::uint8_t>(known.unseen + (short_now ? 0 : 1));
+            const bool may_be_there =
+                !scan_.complete && (known.status & SLOT_PRESENT) && unseen < MAX_UNSEEN;
             const int presence = may_be_there ? SLOT_PRESENT | SLOT_STALE : SLOT_MISSING;
             const auto status = static_cast<std::uint16_t>(presence | family_status(rom));
-            insert_device(at, Device{rom, 0, status});
+            insert_device(at, Device{rom, 0, status, may_be_there ? unseen : std::uint8_t{0}});
         }
     }
 }
@@ -256,7 +260,7 @@ bool OneWireService::search_bit() {
         // A device answered the reset or an earlier bit, but none answers now.
         scan_.bus_status |= BUS_CRC_ERRORS;
         scan_.complete = false;
-        return !begin_round(false) && finish();
+        return !begin_round(Round::CONVERT) && finish();
     }
     if (!read.id_bit && !read.complement && !read.taken) {
         next_branch_ = search_bit_;
@@ -273,11 +277,14 @@ bool OneWireService::end_search_pass() {
         add_device(search_rom_);
     }
     branch_ = next_branch_;
-    if (++search_passes_ < MAX_SEARCH_PASSES && branch_ >= 0) {
-        state_ = State::SEARCH_RESET;
-        return false;
+    if (branch_ >= 0) {
+        if (++search_passes_ < MAX_SEARCH_PASSES) {
+            state_ = State::SEARCH_RESET;
+            return false;
+        }
+        scan_.complete = false;  // gave up with branches left
     }
-    return !begin_round(false) && finish();
+    return !begin_round(Round::CONVERT) && finish();
 }
 
 void OneWireService::add_device(std::uint64_t rom) {
@@ -312,8 +319,8 @@ void OneWireService::insert_device(std::size_t at, const Device& device) {
     scan_.devices[at] = device;
 }
 
-bool OneWireService::begin_round(bool reading) {
-    reading_ = reading;
+bool OneWireService::begin_round(Round round) {
+    round_ = round;
     index_ = 0;
     return select_probe();
 }
@@ -364,7 +371,7 @@ void OneWireService::fill(reg::Snapshot& snapshot) const {
         if (device.status & SLOT_PRESENT) {
             ++present;
         }
-        // Each slot in use is either read well or of a family never read.
+        // A fault, unless the device was read well or its family is never read.
         fault = fault || (i < published_.count && device.status != (SLOT_PRESENT | SLOT_VALID) &&
                           device.status != (SLOT_PRESENT | SLOT_UNSUPPORTED_FAMILY));
     }

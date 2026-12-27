@@ -19,6 +19,7 @@
 //   remove ROM            unplug a probe
 //   bus-fault NAME        see FakeOneWireBus::set_fault()
 //   probe-fault ROM NAME  see FakeOneWireBus::set_probe_fault()
+//   advance MS            jump the 1-Wire clock ahead
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -111,18 +112,40 @@ private:
 
 class HostClock final : public ro::node::Clock {
 public:
-    explicit HostClock(unsigned long scale = 1) : scale_(scale) {}
+    std::uint32_t now_us() override { return static_cast<std::uint32_t>(real_us()); }
 
-    std::uint32_t now_us() override {
+    static std::uint64_t real_us() {
         const auto since = std::chrono::steady_clock::now().time_since_epoch();
-        return static_cast<std::uint32_t>(
-            static_cast<std::uint64_t>(
-                std::chrono::duration_cast<std::chrono::microseconds>(since).count()) *
-            scale_);
+        return static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(since).count());
+    }
+};
+
+// 1-Wire time: runs `scale` times faster than real time and moves only in tick().
+class OneWireClock final : public ro::node::Clock {
+public:
+    explicit OneWireClock(unsigned long scale) : scale_(scale), real_us_(HostClock::real_us()) {}
+
+    std::uint32_t now_us() override { return now_us_; }
+
+    // Call before each service step. If this program was held up, 1-Wire time
+    // slows down instead of jumping past a whole conversion (750 ms).
+    void tick() {
+        const std::uint64_t real_us = HostClock::real_us();
+        const std::uint64_t passed_us = (real_us - real_us_) * scale_;
+        real_us_ = real_us;
+        now_us_ += static_cast<std::uint32_t>(passed_us < MAX_TICK_US ? passed_us : MAX_TICK_US);
     }
 
+    // Jump ahead, as if this much time had passed.
+    void advance_ms(unsigned long ms) { now_us_ += static_cast<std::uint32_t>(ms * 1000); }
+
 private:
+    static constexpr std::uint64_t MAX_TICK_US = 500000;
+
     unsigned long scale_;
+    std::uint64_t real_us_;
+    std::uint32_t now_us_ = 0;
 };
 
 // Lines typed on stdin, handed to the main loop.
@@ -249,7 +272,7 @@ int main(int argc, char** argv) {
         node.commit(acquired);  // once: a node with no sensor has nothing newer
     }
 
-    HostClock onewire_clock(time_scale);
+    OneWireClock onewire_clock(time_scale);
     FakeOneWireBus bus(onewire_clock);
     ro::node::OneWireService service(bus, onewire_clock);
     for (const std::string& probe : probes) {
@@ -270,7 +293,10 @@ int main(int argc, char** argv) {
             const std::size_t space = line.find(' ');
             const std::string name = line.substr(0, space);
             const std::string rest = space == std::string::npos ? "" : line.substr(space + 1);
-            const bool ok = (name == "probe" && bus.set_probe(rest)) ||
+            if (name == "advance") {
+                onewire_clock.advance_ms(std::strtoul(rest.c_str(), nullptr, 10));
+            }
+            const bool ok = name == "advance" || (name == "probe" && bus.set_probe(rest)) ||
                             (name == "remove" && bus.remove_probe(rest)) ||
                             (name == "bus-fault" && bus.set_fault(rest)) ||
                             (name == "probe-fault" && bus.set_probe_fault(rest));
@@ -279,6 +305,7 @@ int main(int argc, char** argv) {
         }
         if (onewire) {
             for (int i = 0; i < 100; ++i) {
+                onewire_clock.tick();
                 if (service.step()) {
                     service.fill(acquired);
                     node.commit(acquired);
